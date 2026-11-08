@@ -1,7 +1,6 @@
 import { Notice } from 'obsidian'
-import { Markmap } from 'markmap-view'
+import type { Markmap } from '@markmap/view'
 import d3SvgToPng from 'd3-svg-to-png'
-import { ZoomTransform } from 'd3-zoom'
 
 import { globalSettings, ScreenshotBgStyle } from 'src/settings/filesystem'
 
@@ -17,15 +16,28 @@ export async function takeScreenshot(
 ) {
   const themeColors = getThemeColors(markmap)
   const screenshotSettings = getScreenshotSettings(frontmatterColors, themeColors)
-  prepareSvgDom(screenshotSettings, markmap)
-  const pngDataUrl: string = await createPng(screenshotSettings, markmap)
-  restoreSvgDom(themeColors, markmap)
+  const elements = [markmap.element as SVGSVGElement, ...markmap.element.querySelectorAll('div')]
+  const colors = elements.map(element => ({
+    element,
+    value: element.style.getPropertyValue('color'),
+    priority: element.style.getPropertyPriority('color'),
+  }))
+  let pngDataUrl: string
+  try {
+    prepareSvgDom(screenshotSettings, markmap)
+    pngDataUrl = await createPng(screenshotSettings, markmap)
+  } finally {
+    for (const { element, value, priority } of colors) {
+      if (value) element.style.setProperty('color', value, priority)
+      else element.style.removeProperty('color')
+    }
+  }
   copyImageToClipboard(pngDataUrl)
 }
 
 const getThemeColors = (markmap: Markmap): ScreenshotColors => ({
-  text: markmap.svg.style('color'),
-  background: getComputedStyle(markmap.svg.node()!.parentElement!).backgroundColor
+  text: getComputedStyle(markmap.element).color,
+  background: getComputedStyle(markmap.element.parentElement!).backgroundColor
 })
 
 function getScreenshotSettings(
@@ -56,12 +68,11 @@ function prepareSvgDom({ text }: ScreenshotColors, markmap: Markmap) {
 }
 
 function setTextColor(textColor: string, markmap: Markmap) {
-  const svg = markmap.svg
+  const svg = markmap.element as SVGSVGElement
 
-  svg.style('color', textColor)
+  svg.style.color = textColor
 
   svg
-    .node()!
     .querySelectorAll('div')
     .forEach(div => {
       div.style.color = textColor
@@ -69,20 +80,18 @@ function setTextColor(textColor: string, markmap: Markmap) {
 }
 
 function createPng({ background }: ScreenshotColors, markmap: Markmap) {
-  const svg = markmap.svg.node()! as SVGSVGElement & { __zoom: ZoomTransform }
-  
-  return markmap.fit().then(() =>
+  const svg = markmap.element as SVGSVGElement
+
+  markmap.fit()
+  // fit() animates the view, and the capture must wait until it has settled
+  return new Promise(resolve => setTimeout(resolve, (markmap.options.duration ?? 0) + 50)).then(() =>
     d3SvgToPng(svg, 'markmap.png', {
-      scale: 2 / svg.__zoom.k,
+      scale: 2 / markmap.transform.k,
       format: 'png',
       download: false,
       background,
       quality: 1,
     }))
-}
-
-function restoreSvgDom(themeColors: ScreenshotColors, markmap: Markmap) {
-  setTextColor(themeColors.text, markmap)
 }
 
 function copyImageToClipboard(pngDataUrl: string) {

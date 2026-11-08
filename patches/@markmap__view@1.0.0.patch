@@ -1,0 +1,75 @@
+diff --git a/dist/index.js b/dist/index.js
+index f0a064e94898437bdcd979395c00b1f064340bc6..5fb426ee33f3539390f5973c7523c0ccf2fc2eeb 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -396,6 +396,13 @@ function pathTo(node, id) {
+ 	}
+ }
+ var isBackend = (value) => typeof value.draw === "function";
++/** Size in layout pixels: unlike getBoundingClientRect, not changed by CSS transforms on ancestors (such as Obsidian Canvas zoom). */
++function layoutSize(element) {
++	return {
++		width: element.clientWidth,
++		height: element.clientHeight
++	};
++}
+ var Markmap = class Markmap {
+ 	backend;
+ 	scopeClass = uniqueClass();
+@@ -651,7 +658,7 @@ var Markmap = class Markmap {
+ 			this.emit("fold", this.folded);
+ 		}
+ 		const rect = this.current?.layout.byId.get(id)?.rect;
+-		const { width, height } = this.element.getBoundingClientRect();
++		const { width, height } = layoutSize(this.element);
+ 		if (rect && width && height) {
+ 			const [min, max] = this.zoomBehavior.scaleExtent();
+ 			const k = Math.min(max, Math.max(min, options.scale ?? this.transform.k));
+@@ -737,7 +744,7 @@ var Markmap = class Markmap {
+ 	* animation add up. The scale stays within the zoom behavior's scale extent.
+ 	*/
+ 	zoomBy(factor) {
+-		const { width, height } = this.element.getBoundingClientRect();
++		const { width, height } = layoutSize(this.element);
+ 		const base = this.zoomTween.running && this.zoomTarget || this.transform;
+ 		const [min, max] = this.zoomBehavior.scaleExtent();
+ 		const k = Math.min(max, Math.max(min, base.k * factor));
+@@ -758,7 +765,7 @@ var Markmap = class Markmap {
+ 		this.pin = void 0;
+ 		this.zoomTarget = target;
+ 		const from = this.transform;
+-		const { width, height } = this.element.getBoundingClientRect();
++		const { width, height } = layoutSize(this.element);
+ 		const apply = (transform) => this.zoomBehavior.transform(this.selection, transform);
+ 		const duration = animate ? this.duration : 0;
+ 		this.zoomTween.start(duration, (t) => apply(t < 1 ? interpolateZoom(from, target, easeCubicInOut(t), width / 2, height / 2) : target));
+@@ -772,7 +779,7 @@ var Markmap = class Markmap {
+ 	*/
+ 	fit() {
+ 		if (!this.current) return;
+-		const { width, height } = this.element.getBoundingClientRect();
++		const { width, height } = layoutSize(this.element);
+ 		if (!width || !height) {
+ 			this.fitWhenSized();
+ 			return;
+@@ -791,7 +798,7 @@ var Markmap = class Markmap {
+ 	fitWhenSized() {
+ 		if (this.pendingFit || typeof ResizeObserver === "undefined") return;
+ 		this.pendingFit = new ResizeObserver(() => {
+-			const { width, height } = this.element.getBoundingClientRect();
++			const { width, height } = layoutSize(this.element);
+ 			if (width && height) this.fit();
+ 		});
+ 		this.pendingFit.observe(this.element);
+@@ -827,7 +834,10 @@ var Markmap = class Markmap {
+ 	/** Layout coordinates of a pointer event. */
+ 	layoutPoint(event) {
+ 		const box = this.element.getBoundingClientRect();
+-		return this.transform.invert([event.clientX - box.x, event.clientY - box.y]);
++		const { width, height } = layoutSize(this.element);
++		const scaleX = width ? box.width / width : 1;
++		const scaleY = height ? box.height / height : 1;
++		return this.transform.invert([(event.clientX - box.x) / scaleX, (event.clientY - box.y) / scaleY]);
+ 	}
+ 	/** Id of the node whose notes are open, if any. */
+ 	get openNoteId() {

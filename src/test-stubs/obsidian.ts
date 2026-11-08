@@ -3,4 +3,6 @@
 export const MarkdownRenderer = {}
 export const parseLinktext = () => ({})
 export const getFrontMatterInfo = () => ({})
+export const finishRenderMath = async () => {}
+export const renderMath = (source: string) => ({ outerHTML: `<mjx-container>${source}</mjx-container>` })
 export class TFile {}

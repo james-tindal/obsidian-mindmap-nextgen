@@ -25,24 +25,8 @@
     display: block;
 }
 
-.katex-html { display: none }
-
 .workspace-leaf-content[data-type="mindmap-nextgen-plugin"] .view-content {
     padding: 0
-}
-
-
-/* Code blocks inside mindmaps */
-
-/* Remove markmap's code block style */
-.markmap-foreign.markmap-foreign code {
-    color: inherit;
-    background-color: inherit;
-}
-
-/* Hide language tag shown by some themes */
-.markmap-foreign pre[class*='language-']::after {
-    display: none;
 }
 
 
@@ -148,7 +132,7 @@
 
 /* Toolbars */
 
-.mm-toolbar {
+.markmap-toolbar {
   position: absolute;
   bottom: 20px;
   left: 20px;

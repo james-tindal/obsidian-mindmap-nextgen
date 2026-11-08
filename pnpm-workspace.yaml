@@ -1,4 +1,5 @@
 patchedDependencies:
+  '@markmap/view@1.0.0': patches/@markmap__view@1.0.0.patch
   '@obsidian-typings/obsidian-public-1.13.7@1.9.0': patches/@obsidian-typings__obsidian-public-1.13.7@1.9.0.patch
   '@types/d3-zoom@3.0.8': patches/@types__d3-zoom@3.0.8.patch
   obsidian: patches/obsidian.patch

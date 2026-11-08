@@ -77,9 +77,9 @@ async function measureMap(surface: Surface = 'canvas') {
         message: `${surface} mindmap must finish rendering and fitting`,
         predicate: () => {
           const svg = findSvg()
-          const nodes = Array.from(svg?.querySelectorAll<SVGForeignObjectElement>('g.markmap-node foreignObject') ?? [])
+          const nodes = Array.from(svg?.querySelectorAll<SVGForeignObjectElement>('g[data-key^="node:"] foreignObject') ?? [])
           if (!svg || !svg.querySelector(':scope > g')?.hasAttribute('transform') || !nodes.length
-            || nodes.some(node => !node.width.baseVal.value || getComputedStyle(node).opacity !== '1')) return false
+            || nodes.some(node => !node.width.baseVal.value || getComputedStyle(node.closest('g[data-key]')!).opacity !== '1')) return false
           const snapshot = `${svg.clientWidth},${svg.clientHeight},${svg.innerHTML}`
           if (snapshot !== previous) {
             previous = snapshot
@@ -94,9 +94,10 @@ async function measureMap(surface: Surface = 'canvas') {
       const box = svg.getBoundingClientRect()
       const content = group.getBoundingClientRect()
       return {
-        nodes: svg.querySelectorAll('g.markmap-node').length,
+        nodes: svg.querySelectorAll('g[data-key^="node:"]').length,
         text: svg.textContent,
-        colors: Array.from(svg.querySelectorAll('g.markmap-node > line')).map(line => line.getAttribute('stroke')),
+        colors: Array.from(svg.querySelectorAll('g[data-key^="node:"] > path:first-child'))
+          .map(path => /stroke:\s*([^;]+)/.exec(path.getAttribute('style') ?? '')?.[1]),
         width: svg.clientWidth,
         widthRatio: content.width / box.width,
         heightRatio: content.height / box.height,

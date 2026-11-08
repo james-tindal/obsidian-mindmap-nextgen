@@ -1,38 +1,27 @@
-import { loadJS, loadCSS, INode } from 'markmap-common'
-import { builtInPlugins, IFeatures, Transformer } from 'markmap-lib'
-import { deriveOptions, globalCSS, IMarkmapOptions, Markmap } from 'markmap-view'
-import { Toolbar } from 'markmap-toolbar'
-import { pick } from 'ramda'
+import { defaultContentPlugins } from '@markmap/render'
+import { parse } from '@markmap/parse'
+import remarkMath from 'remark-math'
+import { Markmap } from '@markmap/view'
+import { createToolbar } from '@markmap/toolbar'
 import * as yaml from 'yaml'
-import 'markmap-toolbar/dist/style.css'
 
 import { CodeBlockSettings, FileSettings } from 'src/settings/filesystem'
-import { parseInternalLinks } from 'src/internal-links/parse-internal-links'
-import { nodeParams } from 'src/node-params/node-params'
-import { embedPlugin } from 'src/embeds/embeds'
-import { nextTick } from 'src/utilities/utilities'
+import { remarkWikilinks } from 'src/internal-links/remark-wikilinks'
+import { applyNodeParams, remarkNodeParams } from 'src/node-params/node-params'
+import { remarkEmbeds } from 'src/embeds/remark-embeds'
+import { remarkBlockNodes } from 'src/markdown-extensions/remark-block-nodes'
+import { remarkRawHtml } from 'src/markdown-extensions/remark-raw-html'
+import { remarkInlineFormatting } from 'src/markdown-extensions/remark-inline-formatting'
+import 'src/embeds/embeds' // registers the mmng-embed element
+import { createDomHtmlMeasurer, createHtmlNodesPlugin } from 'src/html-nodes/html-nodes'
+import { getViewOptions } from './view-options'
 import { getFrontMatterInfo } from 'obsidian'
 
 
-const styleEl = createEl('style', {
-  parent: document.head,
-  text: globalCSS
-})
-nextTick().then(() => {
-  const sheet = new Stylesheet(styleEl)
-  const rule = sheet.getRule('.markmap')!
-  rule.removeProperty('color')
-  rule.removeProperty('font')
-})
-
-
-export const transformer = new Transformer([ ...builtInPlugins, embedPlugin ])
-
 export function transformMarkdown(markdown: string) {
-  const { root, features } = transformer.transform(markdown)
-  loadAssets(features)
-  parseInternalLinks(root)
-  nodeParams(root)
+  // Embeds must come before wikilinks, which would otherwise take the [[...]] inside ![[...]]
+  const { root } = parse(markdown, { plugins: [remarkMath, remarkInlineFormatting, remarkEmbeds, remarkWikilinks, remarkNodeParams, remarkRawHtml, remarkBlockNodes] })
+  applyNodeParams(root)
   return root
 }
 
@@ -46,98 +35,25 @@ export function splitMarkdown<Type extends 'file' | 'codeBlock'>(type: Type, mar
   return { body, settings }
 }
 
-export function loadAssets(features: IFeatures) {
-  const { styles, scripts } = transformer.getUsedAssets(features)
-  if (scripts) loadJS(scripts)
-  if (styles) loadCSS(styles.filter(({ data }) =>
-    typeof data === 'string' || !data?.href.includes('@highlightjs') ))
-}
 
-function withNodeColor(fn: (node: INode) => string) {
-  return (node: INode) => (node.payload?.nodeColor as string | undefined) ?? fn(node)
-}
-
-export function getOptions(settings: CodeBlockSettings): Partial<IMarkmapOptions> {
-  const { color: branchColoring } = deriveOptions(pick(['color', 'colorFreezeLevel'], settings))
-  const colorFn = {
-    branch: branchColoring ? withNodeColor(branchColoring) : undefined,
-    depth: withNodeColor(depthColoring(settings)),
-    single: withNodeColor(() => settings.defaultColor)
-  }[settings.coloring]
-
-  return {
-    autoFit: false,
-    fitRatio: 1,
-    duration: settings.animationDuration,
-    ...pick([
-      'initialExpandLevel',
-      'maxWidth',
-      'nodeMinHeight',
-      'paddingX',
-      'spacingVertical',
-      'spacingHorizontal',
-    ], settings),
-    ...colorFn && { color: colorFn }
-  }
-}
-
-export function depthColoring(settings: CodeBlockSettings) {
-  return ({ state: { depth } }: INode) => {
-    if (settings.color?.length)
-      return settings.color[depth % settings.color.length]
-
-    const colors = [settings.depth1Color, settings.depth2Color, settings.depth3Color]
-
-    return depth <= 3
-      ? colors[depth - 1]
-      : settings.defaultColor
-  }
-}
-
-
-export function createMarkmap(options: { parent: ParentNode, toolbar: false }): { svg: SVGSVGElement, markmap: Markmap }
-export function createMarkmap(options: { parent: ParentNode, toolbar: true }): { svg: SVGSVGElement, markmap: Markmap, toolbar: HTMLDivElement }
-export function createMarkmap({ parent, toolbar }: { parent: ParentNode, toolbar: boolean }): any {
+export function createMarkmap(options: { parent: Element, toolbar: false }): { svg: SVGSVGElement, markmap: Markmap, getOptions: (settings: CodeBlockSettings) => ReturnType<typeof getViewOptions> }
+export function createMarkmap(options: { parent: Element, toolbar: true }): { svg: SVGSVGElement, markmap: Markmap, getOptions: (settings: CodeBlockSettings) => ReturnType<typeof getViewOptions>, toolbar: HTMLDivElement }
+export function createMarkmap({ parent, toolbar }: { parent: Element, toolbar: boolean }): any {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   parent.append(svg)
-  const markmap = Markmap.create(svg, { embedGlobalCSS: false })
-  markmap.zoom.extent(() => {
-    const { width, height } = svg.getBoundingClientRect()
-    return [[0, 0], [width, height]]
-  })
+  const markmap = Markmap.create(svg)
 
-  if (toolbar) {
-    const toolbar = Toolbar.create(markmap)
-    toolbar.setBrand(false)
-    parent.append(toolbar.el)
-    return { svg, markmap, toolbar: toolbar.el }
-  }
-  else
-    return { svg, markmap }
+  // The html plugin goes first so the built-in plugins can add checkboxes and note markers around the label
+  const plugins = [createHtmlNodesPlugin(createDomHtmlMeasurer(() => parent)), ...defaultContentPlugins]
+  const getOptions = (settings: CodeBlockSettings) => getViewOptions(settings, plugins)
+
+  return toolbar
+    ? { svg, markmap, getOptions, toolbar: addToolbar(markmap, parent) }
+    : { svg, markmap, getOptions }
 }
 
-class Stylesheet {
-  private sheet: CSSStyleSheet
-  private rules: CSSRule[]
-  constructor(styleElement: HTMLStyleElement) {
-    this.sheet = styleElement.sheet!
-    this.rules = Array.from(this.sheet.cssRules)
-  }
-
-  getRule(selector: string) {
-    const rule = this.rules.find(rule =>
-      rule instanceof CSSStyleRule &&
-      rule.selectorText === selector
-    ) as CSSStyleRule | undefined
-
-    return rule && new Rule(rule)
-  }
-}
-
-class Rule {
-  constructor(private cssRule: CSSStyleRule) {}
-
-  removeProperty(name: string) {
-    this.cssRule.style.removeProperty(name)
-  }
+function addToolbar(markmap: Markmap, parent: Element) {
+  const { element } = createToolbar(markmap)
+  parent.append(element)
+  return element
 }
