@@ -121,9 +121,9 @@ async function readMap(scope: Scope, index = 0, minNodes = 1): Promise<MapState>
         message: `${scope} mindmap must finish rendering and fitting`,
         predicate: () => {
           const svg = findSvg()
-          const nodes = Array.from(svg?.querySelectorAll<SVGForeignObjectElement>('g.markmap-node foreignObject') ?? [])
+          const nodes = Array.from(svg?.querySelectorAll<SVGForeignObjectElement>('g[data-key^="node:"] foreignObject') ?? [])
           if (!svg || !svg.querySelector(':scope > g')?.hasAttribute('transform') || nodes.length < minNodes
-            || nodes.some(node => (node.textContent?.trim() && !node.width.baseVal.value) || getComputedStyle(node).opacity !== '1')) return false
+            || nodes.some(node => (node.textContent?.trim() && !node.width.baseVal.value) || getComputedStyle(node.closest('g[data-key]')!).opacity !== '1')) return false
           const snapshot = `${svg.clientWidth},${svg.clientHeight},${svg.innerHTML}`
           if (snapshot !== previous) {
             previous = snapshot
@@ -137,15 +137,15 @@ async function readMap(scope: Scope, index = 0, minNodes = 1): Promise<MapState>
       if (!svg || !group) throw new Error(`Missing ${scope} mindmap`)
       const box = svg.getBoundingClientRect()
       const content = group.getBoundingClientRect()
-      const nodes = Array.from(svg.querySelectorAll<SVGGElement>('g.markmap-node')).map(g => {
+      const nodes = Array.from(svg.querySelectorAll<SVGGElement>('g[data-key^="node:"]')).map(g => {
         const fo = g.querySelector('foreignObject')!
-        const [, x, y] = /translate\(([-\d.e]+),\s*([-\d.e]+)\)/.exec(g.getAttribute('transform') ?? '') ?? []
+        const { e: x, f: y } = g.transform.baseVal.consolidate()!.matrix
         return {
           text: fo.textContent!.trim(),
           html: fo.innerHTML,
-          stroke: g.querySelector(':scope > line')?.getAttribute('stroke') ?? null,
-          x: Number(x),
-          y: Number(y),
+          stroke: /stroke:\s*([^;]+)/.exec(g.querySelector(':scope > path')?.getAttribute('style') ?? '')?.[1] ?? null,
+          x,
+          y,
           width: fo.width.baseVal.value,
           height: fo.height.baseVal.value,
         }
@@ -153,12 +153,12 @@ async function readMap(scope: Scope, index = 0, minNodes = 1): Promise<MapState>
       const container = svg.parentElement!
       return {
         nodes,
-        scale: Number(/scale\(([-\d.e]+)\)/.exec(group.getAttribute('transform') ?? '')?.[1] ?? NaN),
+        scale: group.transform.baseVal.consolidate()!.matrix.a,
         widthRatio: content.width / box.width,
         heightRatio: content.height / box.height,
         centerX: (content.x - box.x + content.width / 2) / box.width,
         centerY: (content.y - box.y + content.height / 2) / box.height,
-        toolbarTitles: Array.from(container.querySelectorAll('.mm-toolbar .mm-toolbar-item'))
+        toolbarTitles: Array.from(container.querySelectorAll('.markmap-toolbar button'))
           .map(item => item.getAttribute('title') ?? ''),
       }
     },
@@ -177,11 +177,11 @@ async function clickFold(scope: Scope, text: string, index = 0) {
         : app.workspace.getMostRecentLeaf()?.view.containerEl
       const svg = Array.from(root?.querySelectorAll<SVGSVGElement>('svg.markmap') ?? [])
         .filter(svg => svg.getBoundingClientRect().width > 0)[index]
-      const count = () => svg?.querySelectorAll('g.markmap-node').length
+      const count = () => svg?.querySelectorAll('g[data-key^="node:"]').length
       const before = count()
-      const node = Array.from(svg?.querySelectorAll('g.markmap-node') ?? [])
+      const node = Array.from(svg?.querySelectorAll('g[data-key^="node:"]') ?? [])
         .find(g => g.querySelector('foreignObject')?.textContent?.trim() === text)
-      const circle = node?.querySelector<SVGCircleElement>(':scope > circle')
+      const circle = node?.querySelector<SVGRectElement>(':scope > rect[rx]')
       if (!circle) throw new Error(`Missing fold circle for "${text}"`)
       await lib.clickElement({ element: circle as unknown as HTMLElement })
       await lib.waitUntil({
@@ -189,6 +189,16 @@ async function clickFold(scope: Scope, text: string, index = 0) {
         message: `Clicking the fold circle of "${text}" must change the node count`,
       })
     },
+  })
+}
+
+async function countCheckboxes() {
+  return evalInObsidian({
+    vaultPath: getTemporaryVault().path,
+    callback: async ({ app }) =>
+      Array.from(app.workspace.getMostRecentLeaf()?.view.containerEl.querySelectorAll<SVGSVGElement>('svg.markmap') ?? [])
+        .filter(svg => svg.getBoundingClientRect().width > 0)[0]
+        ?.querySelectorAll('g[data-key^="node:"] rect[style*="--mm-checkbox"]').length ?? 0,
   })
 }
 
@@ -498,7 +508,7 @@ describe('node content', () => {
     expect(html).toContain('<strong>bold</strong>')
     expect(html).toContain('<em>it</em>')
     expect(html).toContain('<code>code</code>')
-    expect(html).toContain('<s>gone</s>')
+    expect(html).toContain('<del>gone</del>')
   })
 
   test('markdown links render as anchors', async () => {
@@ -518,14 +528,16 @@ describe('node content', () => {
     expect(html).toContain('color: #ddeeff')
   })
 
-  test('math renders as KaTeX markup', async () => {
+  // markmap 1.0 does not render math in labels
+  test('math is rendered in labels', async () => {
     const map = await renderCodeBlock('# Root\n## Euler $e^{i\\pi}$')
-    expect(map.nodes.find(node => node.html.includes('katex'))).toBeTruthy()
+    expect(map.nodes.some(node => node.html.includes('mjx-container'))).toBe(true)
+    expect(texts(map).some(text => text.includes('$'))).toBe(false)
   })
 
   test('task list items render a checkbox icon', async () => {
     const map = await renderCodeBlock('# Root\n- [ ] todo\n- [x] done')
-    expect(map.nodes.filter(node => node.html.includes('<svg'))).toHaveLength(2)
+    expect(await countCheckboxes()).toBe(2)
   })
 
   test('images render as img elements', async () => {
@@ -533,20 +545,17 @@ describe('node content', () => {
     expect(map.nodes.some(node => node.html.includes('<img'))).toBe(true)
   })
 
-  // markmap 1.0 turns code blocks and tables into notes, not nodes
-  test('code blocks render as a code node under their heading (0.18)', async () => {
+  test('code blocks render as nodes', async () => {
     const map = await renderCodeBlock('# Root\n```js\nconst x = 1\n```')
-    expect(map.nodes).toHaveLength(2)
-    expect(map.nodes.some(node => node.html.includes('<pre') && node.text.includes('const x = 1'))).toBe(true)
+    expect(map.nodes.some(node => node.html.includes('<pre') && node.html.includes('language-js') && node.text === 'const x = 1')).toBe(true)
   })
 
-  test('tables render as a table node under their heading (0.18)', async () => {
+  test('tables render as nodes', async () => {
     const map = await renderCodeBlock('# Root\n| h1 | h2 |\n|----|----|\n| c1 | c2 |')
-    expect(map.nodes).toHaveLength(2)
-    expect(map.nodes.some(node => node.html.includes('<table'))).toBe(true)
+    expect(map.nodes.some(node => node.html.includes('<table>') && node.html.includes('<td>c2</td>'))).toBe(true)
   })
 
-  test('paragraphs are not rendered as nodes (0.18)', async () => {
+  test('paragraphs are not rendered as nodes', async () => {
     const map = await renderCodeBlock('# Root\n\nJust a paragraph.\n\n- item')
     expect(texts(map).sort()).toEqual(['Root', 'item'])
   })
@@ -709,10 +718,10 @@ describe('tab view', () => {
 })
 
 describe('toolbar (tab only)', () => {
-  test('has zoom in, zoom out and fit buttons', async () => {
+  test('has zoom in, zoom out, fit and expand-all buttons', async () => {
     const map = await renderTab(TREE)
     expect(map.toolbarTitles).toEqual(expect.arrayContaining([
-      'Zoom in', 'Zoom out', 'Fit window size',
+      'Zoom in', 'Zoom out', 'Fit to view', 'Expand all',
     ]))
   })
 
@@ -722,7 +731,7 @@ describe('toolbar (tab only)', () => {
       input: { title },
       callback: async ({ app, lib, title }) => {
         const item = Array.from(app.workspace.getLeavesOfType('mindmap-nextgen-plugin')[0]
-          .view.containerEl.querySelectorAll<HTMLElement>('.mm-toolbar-item'))
+          .view.containerEl.querySelectorAll<HTMLElement>('.markmap-toolbar button'))
           .find(item => item.getAttribute('title') === title)
         if (!item) throw new Error(`Missing toolbar button "${title}"`)
         await lib.clickElement({ element: item })
@@ -740,5 +749,4 @@ describe('toolbar (tab only)', () => {
     const zoomedOut = await readMap('tab')
     expect(zoomedOut.scale).toBeLessThan(start.scale)
   })
-
 })

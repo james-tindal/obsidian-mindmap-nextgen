@@ -1,34 +1,34 @@
-import { Transformer } from 'markmap-lib'
-import type { IPureNode } from 'markmap-common'
+import { parse } from '@markmap/parse'
+import remarkMath from 'remark-math'
+import { toPlainText, type MarkmapNode } from '@markmap/core'
 import { describe, expect, test } from 'vitest'
 
-import { parseInternalLinks } from 'src/internal-links/parse-internal-links'
-import { nodeParams } from 'src/node-params/node-params'
+import { remarkEmbeds } from 'src/embeds/remark-embeds'
+import { remarkBlockNodes } from 'src/markdown-extensions/remark-block-nodes'
+import { remarkRawHtml } from 'src/markdown-extensions/remark-raw-html'
+import { remarkInlineFormatting } from 'src/markdown-extensions/remark-inline-formatting'
+import { remarkWikilinks } from 'src/internal-links/remark-wikilinks'
+import { applyNodeParams, remarkNodeParams } from 'src/node-params/node-params'
+import { inlinesToHtml } from 'src/html-nodes/inlines-to-html'
 
-// Pins the markdown -> tree behaviour that the markmap 1.0 upgrade replaces
-// (Transformer -> parse) and that the rest of the plugin relies on.
-
-const transformer = new Transformer()
+// Pins the markdown -> tree behaviour that the rest of the plugin relies on.
 
 // Same steps as transformMarkdown in renderer-common.ts, without the DOM parts
 function pipeline(markdown: string) {
-  const { root } = transformer.transform(markdown)
-  parseInternalLinks(root)
-  nodeParams(root)
+  const { root } = parse(markdown, { plugins: [remarkMath, remarkInlineFormatting, remarkEmbeds, remarkWikilinks, remarkNodeParams, remarkRawHtml, remarkBlockNodes] })
+  applyNodeParams(root)
   return root
 }
 
-
 type Shape = { text: string, children: Shape[] }
-const shape = ({ content, children }: IPureNode): Shape =>
-  ({ text: content, children: children.map(shape) })
-const texts = (node: IPureNode): string[] =>
-  [node.content, ...node.children.flatMap(texts)]
+const shape = ({ content, children }: MarkmapNode): Shape =>
+  ({ text: toPlainText(content), children: children.map(shape) })
+const texts = (node: MarkmapNode): string[] =>
+  [toPlainText(node.content), ...node.children.flatMap(texts)]
 
 describe('structure', () => {
   test('headings nest by level', () => {
-    const { root } = transformer.transform('# R\n## A\n### B\n#### C\n## D')
-    expect(shape(root)).toEqual({
+    expect(shape(pipeline('# R\n## A\n### B\n#### C\n## D'))).toEqual({
       text: 'R',
       children: [
         { text: 'A', children: [{ text: 'B', children: [{ text: 'C', children: [] }] }] },
@@ -38,142 +38,127 @@ describe('structure', () => {
   })
 
   test('list items nest by indentation', () => {
-    const { root } = transformer.transform('# R\n- a\n    - b\n        - c')
-    expect(shape(root)).toEqual({
+    expect(shape(pipeline('# R\n- a\n    - b\n        - c'))).toEqual({
       text: 'R',
       children: [{ text: 'a', children: [{ text: 'b', children: [{ text: 'c', children: [] }] }] }],
     })
   })
 
   test('a list with no heading gets an empty root', () => {
-    const { root } = transformer.transform('- a\n- b')
-    expect(shape(root)).toEqual({
+    expect(shape(pipeline('- a\n- b'))).toEqual({
       text: '',
       children: [{ text: 'a', children: [] }, { text: 'b', children: [] }],
     })
   })
 
-  test('empty and plain-text markdown give an empty root with no children', () => {
-    expect(shape(transformer.transform('').root)).toEqual({ text: '', children: [] })
-    expect(shape(transformer.transform('plain text only').root)).toEqual({ text: '', children: [] })
+  test('empty markdown gives an empty root with no children', () => {
+    expect(shape(pipeline(''))).toEqual({ text: '', children: [] })
+  })
+
+  test('plain text only gives an empty root with the text as a note', () => {
+    const root = pipeline('plain text only')
+    expect(shape(root)).toEqual({ text: '', children: [] })
+    expect(root.notes).toHaveLength(1)
   })
 
   test('several top-level headings sit under an empty root', () => {
-    const { root } = transformer.transform('# A\n# B')
-    expect(shape(root)).toEqual({
+    expect(shape(pipeline('# A\n# B'))).toEqual({
       text: '',
       children: [{ text: 'A', children: [] }, { text: 'B', children: [] }],
     })
   })
 
   test('list items nest under the heading above them', () => {
-    const { root } = transformer.transform('# R\n## H\n- a\n- b')
-    expect(shape(root)).toEqual({
+    expect(shape(pipeline('# R\n## H\n- a\n- b'))).toEqual({
       text: 'R',
       children: [{ text: 'H', children: [{ text: 'a', children: [] }, { text: 'b', children: [] }] }],
     })
   })
 
   test('YAML frontmatter is ignored', () => {
-    const { root } = transformer.transform('---\nmarkmap:\n  a: 1\n---\n# R')
-    expect(shape(root)).toEqual({ text: 'R', children: [] })
+    expect(shape(pipeline('---\nmarkmap:\n  a: 1\n---\n# R'))).toEqual({ text: 'R', children: [] })
   })
 
-  test('ordered list items keep their number in the text', () => {
-    const { root } = transformer.transform('# R\n- 1. x')
-    expect(root.children[0].content).toBe('1. x')
+  test('ordered list items are flagged as ordered', () => {
+    const root = pipeline('# R\n1. one\n2. two')
+    expect(root.children.map(child => child.data.ordered)).toEqual([true, true])
   })
 
   test('node order follows document order', () => {
-    const root = pipeline('# R\n## B\n## A\n- z\n- y')
-    expect(texts(root)).toEqual(['R', 'B', 'A', 'z', 'y'])
+    expect(texts(pipeline('# R\n## B\n## A\n- z\n- y'))).toEqual(['R', 'B', 'A', 'z', 'y'])
   })
 
-  test('each node records its source tag', () => {
-    const { root } = transformer.transform('# R\n## A\n- i')
-    expect(root.payload?.tag).toBe('h1')
-    expect(root.children[0].payload?.tag).toBe('h2')
-    expect(root.children[0].children[0].payload?.tag).toBe('li')
+  test('each node records whether it is a heading or a list item', () => {
+    const root = pipeline('# R\n## A\n- i')
+    expect(root.type).toBe('heading')
+    expect(root.children[0].type).toBe('heading')
+    expect(root.children[0].children[0].type).toBe('listItem')
   })
 })
 
 describe('inline formatting', () => {
-  const content = (markdown: string) => transformer.transform(markdown).root.content
+  const html = (markdown: string) => inlinesToHtml(pipeline(markdown).content)
 
   test('bold, italic, code and strikethrough become HTML', () => {
-    expect(content('# A **b** *i* `c` ~~s~~'))
-      .toBe('A <strong>b</strong> <em>i</em> <code>c</code> <s>s</s>')
+    expect(html('# A **b** *i* `c` ~~s~~'))
+      .toBe('A <strong>b</strong> <em>i</em> <code>c</code> <del>s</del>')
   })
 
-  test('mark, insert, subscript and superscript become HTML', () => {
-    expect(content('# C ==mark== ++ins++ H~2~O x^2^'))
-      .toBe('C <mark>mark</mark> <ins>ins</ins> H<sub>2</sub>O x<sup>2</sup>')
+  test('==mark== becomes <mark>', () => {
+    expect(html('# C ==mark==')).toBe('C <mark>mark</mark>')
   })
 
-  test('markdown links become anchors', () => {
-    expect(content('# [l](http://x.y)')).toBe('<a href="http://x.y">l</a>')
+  test('insert, subscript and superscript become HTML', () => {
+    expect(html('# C ++ins++ H~2~O x^2^'))
+      .toBe('C <ins>ins</ins> H<sub>2</sub>O x<sup>2</sup>')
   })
 
-  test('markdown images become img tags', () => {
-    expect(content('# ![img](a.png)')).toBe('<img src="a.png" alt="img">')
-  })
-
-  test('a hard line break inside a list item becomes <br>', () => {
-    const { root } = transformer.transform('# R\n- line1  \n  line2')
-    expect(root.children[0].content).toBe('line1<br>\nline2')
-  })
-
-  test('task list items get a checkbox icon before the text', () => {
-    const { root } = transformer.transform('# R\n- [ ] todo\n- [x] done')
-    const [todo, done] = root.children
-    expect(todo.content).toMatch(/^<svg .*<\/svg> todo$/)
-    expect(done.content).toMatch(/^<svg .*<\/svg> done$/)
-    expect(todo.content).not.toEqual(done.content.replace('done', 'todo'))
-  })
-
-  test('inline math is rendered to HTML', () => {
-    const c = content('# Math $x^2$')
-    expect(c).toContain('class="katex"')
-    expect(c).toContain('<annotation encoding="application/x-tex">x^2</annotation>')
-  })
-
-  test('block math is rendered to HTML', () => {
-    expect(content('# Math $$y$$')).toContain('class="katex-display"')
-  })
-})
-
-// These pin behaviour of markmap 0.18 that markmap 1.0 changes on purpose
-// (see its migration guide). When these fail after the upgrade, check each
-// difference is intended and update the expectation.
-describe('0.18 behaviour that 1.0 changes', () => {
-  test('code blocks become <pre> child nodes', () => {
-    const { root } = transformer.transform('# H\n```js\ncode\n```')
-    expect(root.children).toHaveLength(1)
-    expect(root.children[0].content).toBe('<pre data-lines="1,4"><code class="language-js">code\n</code></pre>')
-    expect(root.children[0].payload?.tag).toBe('pre')
-  })
-
-  test('tables become <table> child nodes', () => {
-    const { root } = transformer.transform('# T\n| a | b |\n|---|---|\n| 1 | 2 |')
-    expect(root.children).toHaveLength(1)
-    expect(root.children[0].payload?.tag).toBe('table')
-    expect(root.children[0].content).toContain('<th>a</th>')
-    expect(root.children[0].content).toContain('<td>2</td>')
-  })
-
-  test('paragraphs and blockquotes are dropped', () => {
-    const { root } = transformer.transform('# R\nparagraph\n\n> quote\n\n- li')
-    expect(shape(root)).toEqual({ text: 'R', children: [{ text: 'li', children: [] }] })
+  test('inline math is rendered', () => {
+    expect(html('# Math $x^2$')).toMatch(/<mjx-container|class="math/)
   })
 
   test('raw HTML in a heading is kept as HTML', () => {
-    const { root } = transformer.transform('# HTML <b>x</b> <span>y</span>')
-    expect(root.content).toBe('HTML <b>x</b> <span>y</span>')
+    expect(html('# HTML <b>x</b> <span>y</span>')).toBe('HTML <b>x</b> <span>y</span>')
   })
 
-  test('the transformer reports which asset features the content needs', () => {
-    expect(transformer.transform('# plain').features).toEqual({})
-    expect(transformer.transform('# $x$').features).toEqual({ katex: true })
-    expect(transformer.transform('# H\n```js\nx\n```').features).toEqual({ hljs: true })
+  test('markdown links become anchors', () => {
+    expect(html('# [l](http://x.y)')).toBe('<a href="http://x.y">l</a>')
+  })
+
+  test('markdown images become img tags', () => {
+    expect(html('# ![img](a.png)')).toBe('<img src="a.png" alt="img">')
+  })
+
+  test('a hard line break inside a list item becomes <br>', () => {
+    expect(inlinesToHtml(pipeline('# R\n- line1  \n  line2').children[0].content)).toBe('line1<br>line2')
+  })
+
+  test('task list items record whether they are checked', () => {
+    const [todo, done] = pipeline('# R\n- [ ] todo\n- [x] done').children
+    expect(todo.data.checked).toBe(false)
+    expect(done.data.checked).toBe(true)
+    expect(toPlainText(todo.content)).toBe('todo')
+  })
+})
+
+// Behaviour from before the markmap 1.0 upgrade that must be preserved
+describe('blocks', () => {
+  test('code blocks become visible child nodes', () => {
+    const root = pipeline('# H\n```js\ncode\n```')
+    expect(root.children).toHaveLength(1)
+    expect(inlinesToHtml(root.children[0].content)).toContain('language-js')
+  })
+
+  test('tables become visible child nodes', () => {
+    const root = pipeline('# T\n| a | b |\n|---|---|\n| 1 | 2 |')
+    expect(root.children).toHaveLength(1)
+    const html = inlinesToHtml(root.children[0].content)
+    expect(html).toContain('<th>a</th>')
+    expect(html).toContain('<td>2</td>')
+  })
+
+  test('paragraphs and blockquotes are dropped, and list items stay nodes', () => {
+    expect(shape(pipeline('# R\nparagraph\n\n> quote\n\n- li')))
+      .toEqual({ text: 'R', children: [{ text: 'li', children: [] }] })
   })
 })

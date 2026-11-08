@@ -1,13 +1,12 @@
 import { Component, Editor, EditorPosition, setIcon, setTooltip, TFile } from 'obsidian'
-import type { Markmap } from 'markmap-view'
-import type { ZoomTransform } from 'd3-zoom'
+import type { Markmap } from '@markmap/view'
 import autoBind from 'auto-bind'
 import GrayMatter from 'gray-matter'
 
 import { CodeBlockSettings, FileSettings, globalSettings, GlobalSettings } from 'src/settings/filesystem'
 import { cssClasses } from 'src/constants'
 import { assert, isObjectEmpty, notNullish } from 'src/utilities/utilities'
-import { createMarkmap, getOptions, transformMarkdown, splitMarkdown } from 'src/rendering/renderer-common'
+import { createMarkmap, transformMarkdown, splitMarkdown } from 'src/rendering/renderer-common'
 import { renderCodeblocks$ } from 'src/rendering/style-features'
 import Callbag, { dragAndDrop, fromEvent } from 'src/utilities/callbag'
 import { CodeBlockSettingsDialog } from 'src/settings/dialogs'
@@ -22,7 +21,7 @@ export function CodeBlockRenderer(codeBlock: CodeBlock) {
 
   // createMarkmap should take the full markdown and render
   // transformMarkdown should be merged into this
-  const { markmap, svg } = createMarkmap({ parent: containerEl, toolbar: false })
+  const { markmap, svg, getOptions } = createMarkmap({ parent: containerEl, toolbar: false })
 
   registerInternalLinks(component, svg, () => file)
 
@@ -38,29 +37,21 @@ export function CodeBlockRenderer(codeBlock: CodeBlock) {
   if (markdownView?.getMode() === 'source' && editor)
     SettingsDialog(codeBlock, body, codeBlockSettings, fileSettings, editor)
 
-  render().then(() => {
-    // Blocks without an editor (embeds, canvas cards) can render before their
-    // container has its final size, which makes fit() compute a wrong scale.
-    if (editor) {
-      try { markmap.fit() }
-      catch {}
-    } else {
-      refitOnResize(markmap, svg, component)
-    }
-  })
+  render()
+  // Blocks without an editor (embeds, canvas cards) can render before their
+  // container has its final size, which makes fit() compute a wrong scale.
+  if (editor) markmap.fit()
+  else refitOnResize(markmap, svg, component)
 
   Callbag.subscribe(renderCodeblocks$, render)
 
   function render() {
-    const markmapOptions = getOptions(settings.merged)
-    const promise = markmap.setData(rootNode, markmapOptions)
+    markmap.setTree(rootNode, getOptions(settings.merged))
 
     const { classList } = containerEl.parentElement!
     settings.merged.highlight
       ? classList.add   (cssClasses.highlight)
       : classList.remove(cssClasses.highlight)
-
-    return promise
   }
 }
 
@@ -73,28 +64,6 @@ function getFileSettingsFromCache(file: TFile | undefined) {
 // fit() measures the live container; embeds and canvas cards may not be laid
 // out yet at first render, so re-fit (debounced) until the size settles.
 function refitOnResize(markmap: Markmap, svg: SVGSVGElement, component: Component) {
-  function fit() {
-    const { clientWidth: width, clientHeight: height } = svg
-    if (!width || !height) return
-    const { x1, y1, x2, y2 } = markmap.state.rect
-    const { fitRatio, maxInitialScale } = markmap.options
-    const contentWidth = x2 - x1
-    const contentHeight = y2 - y1
-    const scale = Math.min(
-      width / contentWidth * fitRatio,
-      height / contentHeight * fitRatio,
-      maxInitialScale
-    )
-    const current = markmap.svg.property('__zoom') as ZoomTransform
-    const x = (width - contentWidth * scale) / 2 - x1 * scale
-    const y = (height - contentHeight * scale) / 2 - y1 * scale
-    const transform = current.translate(
-      (x - current.x) / current.k,
-      (y - current.y) / current.k
-    ).scale(scale / current.k)
-    markmap.transition(markmap.svg).call(markmap.zoom.transform, transform)
-  }
-
   let lastWidth = -1
   let lastHeight = -1
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -105,7 +74,7 @@ function refitOnResize(markmap: Markmap, svg: SVGSVGElement, component: Componen
     lastWidth = width
     lastHeight = height
     if (timer) clearTimeout(timer)
-    timer = setTimeout(fit, 200)
+    timer = setTimeout(() => markmap.fit(), 200)
   })
 
   observer.observe(svg)

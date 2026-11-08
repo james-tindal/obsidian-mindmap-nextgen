@@ -52,8 +52,6 @@ if (!Promise.withResolvers)
     return { promise, resolve, reject } as any
   }
 
-export const nextTick = () => Promise.resolve()
-
 export function* genLog<T>(message: string, generator: Generator<T>) {
   let count = 0
   for (const x of generator) {

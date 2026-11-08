@@ -1,6 +1,6 @@
-import { globalSettings, settingChanges } from 'src/settings/filesystem'
+import { settingChanges } from 'src/settings/filesystem'
 import Callbag from 'src/utilities/callbag'
-import { globalStyle, settingTriggers as t } from './style-tools'
+import { globalStyle } from './style-tools'
 
 
 const { source: renderCodeblocks$, push: renderCodeblocks } = Callbag.subject<void>()
@@ -10,33 +10,6 @@ const renderAll = () => { renderTabs(); renderCodeblocks() }
 
 export function loadStyleFeatures() {
   globalStyle.registerStyleElement()
-  lineThickness()
-  lineHeight()
-}
-
-async function lineThickness() {
-  globalStyle.add(t.defaultThickness, () => `
-    .markmap path.markmap-link,
-    .markmap g.markmap-node line {
-      stroke-width: ${globalSettings.defaultThickness} }`)
-
-  globalStyle.add(t.depth1Thickness, () => `
-    .markmap g[data-depth="0"].markmap-node line {
-      stroke-width: ${globalSettings.depth1Thickness} }`)
-
-  globalStyle.add(t.depth2Thickness, () => `
-    .markmap path.markmap-link[data-depth="1"],
-    .markmap    g.markmap-node[data-depth="1"] line {
-      stroke-width: ${globalSettings.depth2Thickness} }`)
-
-  globalStyle.add(t.depth3Thickness, () => `
-    .markmap path.markmap-link[data-depth="2"],
-    .markmap    g.markmap-node[data-depth="2"] line {
-      stroke-width: ${globalSettings.depth3Thickness} }`)
-}
-
-async function lineHeight() {
-  globalStyle.add(t.lineHeight, () => `:root { --mm-line-height: ${globalSettings.lineHeight} }`)
 }
 
 
@@ -49,6 +22,11 @@ settingChanges.listen('depth3Color', renderAll)
 settingChanges.listen('colorFreezeLevel', renderAll)
 //
 
+settingChanges.listen('defaultThickness', renderAll)
+settingChanges.listen('depth1Thickness', renderAll)
+settingChanges.listen('depth2Thickness', renderAll)
+settingChanges.listen('depth3Thickness', renderAll)
+settingChanges.listen('lineHeight', renderAll)
 settingChanges.listen('animationDuration', renderAll)
 settingChanges.listen('initialExpandLevel', renderAll)
 settingChanges.listen('maxWidth', renderAll)
