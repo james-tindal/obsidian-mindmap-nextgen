@@ -1,10 +1,19 @@
 import type { Inline } from '@markmap/core'
-import { renderMath } from 'obsidian'
+import { loadMathJax, renderMath } from 'obsidian'
 import type { CodeBlockInline, TableInline } from 'src/markdown-extensions/remark-block-nodes'
 import type { RawHtmlInline } from 'src/markdown-extensions/remark-raw-html'
 import type { FormattingInline } from 'src/markdown-extensions/remark-inline-formatting'
 import { escapeHtml, isUnsafeUrl } from 'src/markdown-extensions/sanitize-html'
 
+
+let mathLoading: Promise<void> | undefined
+let mathLoaded = false
+/** Starts loading MathJax on first use. Math labels show their TeX until it settles. */
+export function loadMath() {
+  mathLoading ??= loadMathJax().then(() => { mathLoaded = true })
+  return mathLoading
+}
+export const mathPendingClass = 'mmng-math-pending'
 
 export interface EmbedInline { type: 'embed', linkText: string }
 
@@ -51,7 +60,12 @@ function inlineToHtml(inline: Inline): string {
     case 'rawHtml' as Inline['type']:
       return (inline as unknown as RawHtmlInline).value
     case 'inlineMath' as Inline['type']:
-      return renderMath((inline as unknown as { value: string }).value, false).outerHTML
+    {
+      const { value } = inline as unknown as { value: string }
+      if (mathLoaded) return renderMath(value, false).outerHTML
+      void loadMath()
+      return `<span class="${mathPendingClass}">${escapeHtml(value)}</span>`
+    }
     case 'image':
       return isUnsafeUrl(inline.url)
         ? ''

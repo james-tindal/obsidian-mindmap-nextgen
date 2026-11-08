@@ -1,6 +1,6 @@
 import type { AtomRenderer, ContentPlugin, FontStyle, Inline, Size } from '@markmap/core'
 import { finishRenderMath } from 'obsidian'
-import { inlinesToHtml } from './inlines-to-html'
+import { inlinesToHtml, loadMath, mathPendingClass } from './inlines-to-html'
 
 
 // `Inline` is mdast phrasing content, so our own inline type is cast in and out of it.
@@ -101,6 +101,7 @@ export function createHtmlNodesPlugin(measureHtml: HtmlMeasurer): ContentPlugin 
     measure: (inline, { font }, { wrapWidth, defer }) => {
       const { width, height, ready } = measureHtml(inline.value, font, wrapWidth)
       if (ready) defer?.(ready)
+      if (inline.value.includes(mathPendingClass)) defer?.(loadMath())
       return { width, height, baseline: height }
     },
     render: (inline, box, { font }) => [{
