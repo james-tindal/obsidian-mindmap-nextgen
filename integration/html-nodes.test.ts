@@ -34,7 +34,7 @@ beforeAll(async () => {
         build.onResolve({ filter: /^src\/settings\/filesystem$/ }, () => ({ path: 'settings', namespace: 'screenshot-context' }))
         build.onLoad({ filter: /.*/, namespace: 'screenshot-context' }, ({ path }) => ({
           contents: path === 'obsidian'
-            ? 'export class Notice {}; export const renderMath = (...args) => globalThis.__obsidian.renderMath(...args); export const finishRenderMath = () => globalThis.__obsidian.finishRenderMath()'
+            ? 'export class Notice {}; export const renderMath = (...args) => globalThis.__obsidian.renderMath(...args); export const loadMathJax = () => globalThis.__obsidian.loadMathJax(); export const finishRenderMath = () => globalThis.__obsidian.finishRenderMath()'
             : `export const ScreenshotBgStyle = { Transparent: 'transparent', Color: 'color', Theme: 'theme' };
                export const globalSettings = { screenshotBgStyle: 'transparent', screenshotTextColorEnabled: false };`,
         }))
@@ -180,7 +180,6 @@ describe('html nodes in Obsidian', () => {
   test('math in a label renders as math and fits its foreignObject', async () => {
     const nodes = await run(async ({ bundle, obsidianModule }: any) => {
       ;(globalThis as any).__obsidian = obsidianModule
-      await obsidianModule.loadMathJax()
       ;(0, eval)(bundle)
       const mm = (globalThis as any).__mm
       const plugin = mm.createHtmlNodesPlugin(mm.createDomHtmlMeasurer())

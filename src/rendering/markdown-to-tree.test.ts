@@ -9,7 +9,7 @@ import { remarkRawHtml } from 'src/markdown-extensions/remark-raw-html'
 import { remarkInlineFormatting } from 'src/markdown-extensions/remark-inline-formatting'
 import { remarkWikilinks } from 'src/internal-links/remark-wikilinks'
 import { applyNodeParams, remarkNodeParams } from 'src/node-params/node-params'
-import { inlinesToHtml } from 'src/html-nodes/inlines-to-html'
+import { inlinesToHtml, loadMath } from 'src/html-nodes/inlines-to-html'
 
 // Pins the markdown -> tree behaviour that the rest of the plugin relies on.
 
@@ -113,8 +113,10 @@ describe('inline formatting', () => {
       .toBe('C <ins>ins</ins> H<sub>2</sub>O x<sup>2</sup>')
   })
 
-  test('inline math is rendered', () => {
-    expect(html('# Math $x^2$')).toMatch(/<mjx-container|class="math/)
+  test('inline math shows its TeX until MathJax has loaded, then renders', async () => {
+    expect(html('# Math $x^2$')).toBe('Math <span class="mmng-math-pending">x^2</span>')
+    await loadMath()
+    expect(html('# Math $x^2$')).toContain('<mjx-container')
   })
 
   test('raw HTML in a heading is kept as HTML', () => {
