@@ -3,26 +3,22 @@ import { renderMath } from 'obsidian'
 import type { CodeBlockInline, TableInline } from 'src/markdown-extensions/remark-block-nodes'
 import type { RawHtmlInline } from 'src/markdown-extensions/remark-raw-html'
 import type { FormattingInline } from 'src/markdown-extensions/remark-inline-formatting'
+import { escapeHtml, isUnsafeUrl } from 'src/markdown-extensions/sanitize-html'
 
-
-const escapeHtml = (text: string) =>
-  text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 
 export interface EmbedInline { type: 'embed', linkText: string }
-
-const isUnsafeUrl = (url: string) => /^\s*(javascript|data|vbscript):/i.test(url)
 
 export function inlinesToHtml(content: readonly Inline[]): string {
   return content.map(inlineToHtml).join('')
 }
 
-function tableToHtml({ children: [header, ...rows] }: TableInline['table']) {
+function tableToHtml({ children: [header, ...rows], align }: TableInline['table']) {
+  const alignment = align ?? []
   const cells = (tag: string, row: typeof header) =>
-    `<tr>${row.children.map(cell => `<${tag}>${inlinesToHtml(cell.children as Inline[])}</${tag}>`).join('')}</tr>`
+    `<tr>${row.children.map((cell, column) => {
+      const align = alignment[column]
+      return `<${tag}${align ? ` class="mmng-align-${align}"` : ''}>${inlinesToHtml(cell.children as Inline[])}</${tag}>`
+    }).join('')}</tr>`
   return `<table><thead>${cells('th', header)}</thead><tbody>${rows.map(row => cells('td', row)).join('')}</tbody></table>`
 }
 

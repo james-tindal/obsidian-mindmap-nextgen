@@ -141,8 +141,76 @@ describe('inline formatting', () => {
   })
 })
 
+describe('raw html is sanitised', () => {
+  const html = (markdown: string) => inlinesToHtml(pipeline(markdown).content)
+
+  test('formatting tags and their harmless attributes are kept', () => {
+    expect(html('# a <B>x</B> <span class="c" style="color:red">y</span><br>z'))
+      .toBe('a <b>x</b> <span class="c" style="color:red">y</span><br>z')
+  })
+
+  test('scripts and other unknown elements are dropped, their text escaped', () => {
+    expect(html('# a <script>alert(1)</script>')).toBe('a alert(1)')
+    expect(html('# <iframe src="x"></iframe>z')).toBe('z')
+  })
+
+  test('event handlers are removed', () => {
+    expect(html('# <span onclick="x()" class="k">y</span>')).toBe('<span class="k">y</span>')
+    expect(html('# <img src="a.png" onerror="x()">')).toBe('<img src="a.png" alt="">')
+  })
+
+  test('script urls are removed, including ones broken up by whitespace', () => {
+    expect(html('# <a href="javascript:x()">l</a>')).toBe('<a>l</a>')
+    expect(html('# <a href="java\tscript:x()">l</a>')).toBe('<a>l</a>')
+    expect(html('# <img src="data:text/html,x">')).toBe('')
+  })
+
+  test('styles that can load resources are removed', () => {
+    expect(html('# <span style="background:url(http://x/y)">y</span>')).toBe('<span>y</span>')
+  })
+
+  test('attribute values cannot break out of their quotes', () => {
+    expect(html('# <span title=\'a" onclick="x()\'>y</span>')).toBe('<span title="a&quot; onclick=&quot;x()">y</span>')
+  })
+})
+
+describe('raw html outside labels', () => {
+  test('block-level html is still dropped', () => {
+    const root = pipeline('# R\n\n<div>x</div>\n\n- item\n\n  <div>y</div>')
+    expect(root.notes).toHaveLength(0)
+    expect(root.children[0].notes).toHaveLength(0)
+  })
+
+  test('html in a table cell is kept', () => {
+    const cell = inlinesToHtml(pipeline('# T\n| a |\n|---|\n| <b>x</b> |').children[0].content)
+    expect(cell).toContain('<td><b>x</b></td>')
+  })
+})
+
+describe('nested inline formatting', () => {
+  const html = (markdown: string) => inlinesToHtml(pipeline(markdown).content)
+
+  test('insert and superscript can contain other formatting', () => {
+    expect(html('# ++**b**++')).toBe('<ins><strong>b</strong></ins>')
+    expect(html('# x^**b**^')).toBe('x<sup><strong>b</strong></sup>')
+    expect(html('# ++a *b* c++')).toBe('<ins>a <em>b</em> c</ins>')
+  })
+
+  test('delimiters next to whitespace stay literal', () => {
+    expect(html('# a ++ b ++ c')).toBe('a ++ b ++ c')
+    expect(html('# 2^10 and 3^4')).toBe('2^10 and 3^4')
+  })
+})
+
 // Behaviour from before the markmap 1.0 upgrade that must be preserved
 describe('blocks', () => {
+  test('table column alignment is kept', () => {
+    const html = inlinesToHtml(pipeline('# T\n| a | b | c |\n|:--|--:|:-:|\n| 1 | 2 | 3 |').children[0].content)
+    expect(html).toContain('<th class="mmng-align-left">a</th>')
+    expect(html).toContain('<th class="mmng-align-right">b</th>')
+    expect(html).toContain('<td class="mmng-align-center">3</td>')
+  })
+
   test('code blocks become visible child nodes', () => {
     const root = pipeline('# H\n```js\ncode\n```')
     expect(root.children).toHaveLength(1)
