@@ -130,6 +130,12 @@
 }
 .mmng-settings-level-explanation .clickable-icon { display: inline-block }
 
+/* Table column alignment inside mindmap nodes */
+
+.mmng-align-left { text-align: left }
+.mmng-align-center { text-align: center }
+.mmng-align-right { text-align: right }
+
 /* Toolbars */
 
 .markmap-toolbar {

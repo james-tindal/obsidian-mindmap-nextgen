@@ -1,32 +1,69 @@
-import type { Nodes, PhrasingContent, Root, Text } from 'mdast'
+import type { Nodes, PhrasingContent, Root } from 'mdast'
 
 
-// Custom inline nodes, rendered by inlinesToHtml
+// Custom inline nodes, rendered by inlineToHtml
 export interface FormattingInline { type: 'sub' | 'sup' | 'ins', children: PhrasingContent[] }
 
-const delimited = [
-  { type: 'sup', regex: /\^(?<inner>[^\s^]+)\^/g },
-  { type: 'ins', regex: /\+\+(?<inner>[^+]+)\+\+/g },
+interface Delimiter { type: 'delimiter' }
+type Token = PhrasingContent | Delimiter
+
+const delimiters = [
+  { delimiter: '^', type: 'sup', allowSpace: false },
+  { delimiter: '++', type: 'ins', allowSpace: true },
 ] as const
 
-function splitText({ value }: Text): PhrasingContent[] {
-  const matches = delimited
-    .flatMap(({ type, regex }) => [...value.matchAll(regex)].map(match => ({ type, match })))
-    .sort((a, b) => a.match.index - b.match.index)
+const isDelimiter = (token: Token): token is Delimiter => token.type === 'delimiter'
 
-  const parts: PhrasingContent[] = []
-  let end = 0
-  for (const { type, match } of matches) {
-    if (match.index < end) continue
-    if (match.index > end)
-      parts.push({ type: 'text', value: value.slice(end, match.index) })
-    parts.push({ type, children: [{ type: 'text', value: match.groups!.inner }] } as unknown as PhrasingContent)
-    end = match.index + match[0].length
-  }
-  if (end < value.length)
-    parts.push({ type: 'text', value: value.slice(end) })
-  return parts
+// A delimiter opens before a non-space and closes after one. Other inlines count as non-space.
+function edge(token: Token | undefined, end: boolean) {
+  if (!token) return ''
+  if (isDelimiter(token)) return 'x'
+  if (token.type === 'text') return (end ? token.value.at(-1) : token.value[0]) ?? ''
+  return 'x'
 }
+const isSpace = (character: string) => /\s/.test(character)
+
+const hasSpace = (tokens: Token[]) => tokens.some(token => token.type === 'text' && /\s/.test(token.value))
+
+// Like the parser's own ==mark==, this pairs delimiters across sibling inlines (`++**a**++`)
+function wrap(children: PhrasingContent[], { delimiter, type, allowSpace }: typeof delimiters[number]) {
+  const tokens: Token[] = children.flatMap((child): Token[] =>
+    child.type !== 'text' ? [child] :
+      child.value.split(delimiter).flatMap((part, index): Token[] => [
+        ...index ? [{ type: 'delimiter' } as const] : [],
+        ...part ? [{ type: 'text', value: part } as const] : [],
+      ]))
+
+  const out: Token[] = []
+  let open = -1
+  tokens.forEach((token, index) => {
+    if (!isDelimiter(token)) return void out.push(token)
+
+    const inner = out.slice(open + 1)
+    const canClose = open >= 0 && inner.length > 0 &&
+      !isSpace(edge(tokens[index - 1], true)) && (allowSpace || !hasSpace(inner))
+    if (canClose) {
+      out.splice(open)
+      out.push({ type, children: formatDelimited(inner as PhrasingContent[]) } as unknown as PhrasingContent)
+      open = -1
+      return
+    }
+    out.push(token)
+    const next = edge(tokens[index + 1], false)
+    if (next && !isSpace(next)) open = out.length - 1
+  })
+
+  return out.reduce<PhrasingContent[]>((result, token) => {
+    const node: PhrasingContent = isDelimiter(token) ? { type: 'text', value: delimiter } : token
+    const last = result.at(-1)
+    if (last?.type === 'text' && node.type === 'text') last.value += node.value
+    else result.push(node.type === 'text' ? { ...node } : node)
+    return result
+  }, [])
+}
+
+const formatDelimited = (children: PhrasingContent[]) =>
+  delimiters.reduce(wrap, children)
 
 // GFM reads ~x~ and ~~x~~ both as strikethrough, but only the double form is strikethrough.
 // The delimiter length is the gap between the node and its first child.
@@ -39,12 +76,12 @@ function isSubscript(node: Nodes) {
 
 function convert(node: Nodes) {
   if (!('children' in node)) return
-  node.children = (node.children as Nodes[]).flatMap((child): Nodes[] => {
-    if (child.type === 'text') return splitText(child)
+  const children = (node.children as Nodes[]).map((child): Nodes => {
     const subscript = isSubscript(child)
     convert(child)
-    return [subscript ? { ...child, type: 'sub' } as unknown as Nodes : child]
-  }) as typeof node.children
+    return subscript ? { ...child, type: 'sub' } as unknown as Nodes : child
+  })
+  node.children = formatDelimited(children as PhrasingContent[]) as typeof node.children
 }
 
 export const remarkInlineFormatting = () => (tree: Root) => convert(tree)
