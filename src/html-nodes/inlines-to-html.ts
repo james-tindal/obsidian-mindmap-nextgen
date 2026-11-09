@@ -1,5 +1,5 @@
 import type { Inline } from '@markmap/core'
-import { loadMathJax, renderMath } from 'obsidian'
+import { loadMathJax, loadPrism, renderMath } from 'obsidian'
 import type { CodeBlockInline, TableInline } from 'src/markdown-extensions/remark-block-nodes'
 import type { RawHtmlInline } from 'src/markdown-extensions/remark-raw-html'
 import type { FormattingInline } from 'src/markdown-extensions/remark-inline-formatting'
@@ -14,6 +14,21 @@ export function loadMath() {
   return mathLoading
 }
 export const mathPendingClass = 'mmng-math-pending'
+
+interface Prism { languages: Record<string, unknown>, highlight(code: string, grammar: unknown, language: string): string }
+let prism: Prism | undefined
+let prismLoading: Promise<void> | undefined
+/** Starts loading Prism on first use. Code blocks are shown without highlighting until it settles. */
+export function loadCode() {
+  prismLoading ??= loadPrism().then(loaded => { prism = loaded as Prism })
+  return prismLoading
+}
+export const codePendingClass = 'mmng-code-pending'
+
+function highlight(value: string, lang: string | null | undefined) {
+  const grammar = lang && prism?.languages[lang]
+  return prism && lang && grammar ? prism.highlight(value, grammar, lang) : escapeHtml(value)
+}
 
 export interface EmbedInline { type: 'embed', linkText: string }
 
@@ -53,7 +68,9 @@ function inlineToHtml(inline: Inline): string {
     }
     case 'codeBlockInline' as Inline['type']: {
       const { lang, value } = inline as unknown as CodeBlockInline
-      return `<pre><code${lang ? ` class="language-${escapeHtml(lang)}"` : ''}>${escapeHtml(value)}</code></pre>`
+      if (!prism) void loadCode()
+      const classes = [lang && `language-${escapeHtml(lang)}`, !prism && codePendingClass].filter(Boolean).join(' ')
+      return `<pre><code${classes ? ` class="${classes}"` : ''}>${highlight(value, lang)}</code></pre>`
     }
     case 'tableInline' as Inline['type']:
       return tableToHtml((inline as unknown as TableInline).table)

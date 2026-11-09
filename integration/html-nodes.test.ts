@@ -34,7 +34,7 @@ beforeAll(async () => {
         build.onResolve({ filter: /^src\/settings\/filesystem$/ }, () => ({ path: 'settings', namespace: 'screenshot-context' }))
         build.onLoad({ filter: /.*/, namespace: 'screenshot-context' }, ({ path }) => ({
           contents: path === 'obsidian'
-            ? 'export class Notice {}; export const renderMath = (...args) => globalThis.__obsidian.renderMath(...args); export const loadMathJax = () => globalThis.__obsidian.loadMathJax(); export const finishRenderMath = () => globalThis.__obsidian.finishRenderMath()'
+            ? 'export class Notice {}; export const renderMath = (...args) => globalThis.__obsidian.renderMath(...args); export const loadPrism = () => globalThis.__obsidian.loadPrism(); export const loadMathJax = () => globalThis.__obsidian.loadMathJax(); export const finishRenderMath = () => globalThis.__obsidian.finishRenderMath()'
             : `export const ScreenshotBgStyle = { Transparent: 'transparent', Color: 'color', Theme: 'theme' };
                export const globalSettings = { screenshotBgStyle: 'transparent', screenshotTextColorEnabled: false };`,
         }))
