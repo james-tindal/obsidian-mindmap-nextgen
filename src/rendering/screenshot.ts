@@ -22,8 +22,12 @@ export async function takeScreenshot(
     value: element.style.getPropertyValue('color'),
     priority: element.style.getPropertyPriority('color'),
   }))
+  // The capture inlines each cell's width, so wider text in the image would wrap and overflow the node
+  const cells = [...markmap.element.querySelectorAll<HTMLElement>('td, th')]
+  const whiteSpaces = cells.map(cell => cell.style.whiteSpace)
   let pngDataUrl: string
   try {
+    cells.forEach(cell => { cell.style.whiteSpace = 'nowrap' })
     prepareSvgDom(screenshotSettings, markmap)
     pngDataUrl = await createPng(screenshotSettings, markmap)
   } finally {
@@ -31,6 +35,7 @@ export async function takeScreenshot(
       if (value) element.style.setProperty('color', value, priority)
       else element.style.removeProperty('color')
     }
+    cells.forEach((cell, i) => { cell.style.whiteSpace = whiteSpaces[i] })
   }
   copyImageToClipboard(pngDataUrl)
 }
