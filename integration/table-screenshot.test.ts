@@ -5,6 +5,66 @@ import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-se
 // The png export inlines each table cell's width, so text that is wider in the exported image
 // wraps and the row grows past its fixed-height box. The last row must not be cut off.
 
+test('png export embeds the map font', async () => {
+  const result = await evalInObsidian({
+    vaultPath: getTemporaryVault().path,
+    input: {},
+    callback: (async ({ app }: { app: any }) => {
+      await app.vault.create('FontScreenshot.md', '# Root\n## WWW iii 1234567890')
+      await app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath('FontScreenshot.md'))
+      app.commands.executeCommandById('obsidian-mindmap-nextgen:mindmapnextgen:unpinned')
+      const deadline = Date.now() + 5000
+      while (!app.workspace.getLeavesOfType('mindmap-nextgen-plugin').length) {
+        if (Date.now() >= deadline) throw new Error('The mindmap tab did not open')
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      const view = app.workspace.getLeavesOfType('mindmap-nextgen-plugin')[0].view
+      const svg = view.containerEl.querySelector('svg.markmap') as SVGSVGElement
+      svg.style.setProperty('font-family', 'Inter', 'important')
+      svg.querySelectorAll<HTMLElement>('*').forEach(element => element.style.setProperty('font-family', 'Inter', 'important'))
+      const originalStyles = svg.querySelectorAll('style').length
+      const originalWrite = Object.getOwnPropertyDescriptor(navigator.clipboard, 'write')
+      const originalCreateElement = document.createElement.bind(document)
+      let capturedSvg = ''
+      let copied = false
+      document.createElement = ((name: string, options?: ElementCreationOptions) => {
+        const element = originalCreateElement(name, options)
+        if (name === 'img') {
+          const image = element as HTMLImageElement
+          const originalSetAttribute = image.setAttribute.bind(image)
+          image.setAttribute = (attribute, value) => {
+            if (attribute === 'src' && value.startsWith('data:image/svg+xml;base64,')) {
+              capturedSvg = decodeURIComponent(escape(atob(value.split(',')[1])))
+            }
+            originalSetAttribute(attribute, value)
+          }
+        }
+        return element
+      }) as typeof document.createElement
+      Object.defineProperty(navigator.clipboard, 'write', { configurable: true, value: async () => { copied = true } })
+      try {
+        await view.renderer.takeScreenshot()
+        const limit = Date.now() + 8000
+        while (!copied) {
+          if (Date.now() >= limit) throw new Error('No screenshot was copied')
+          await new Promise(resolve => setTimeout(resolve, 20))
+        }
+        const parsed = new DOMParser().parseFromString(capturedSvg, 'image/svg+xml')
+        const embeddedStyle = Array.from(parsed.querySelectorAll('style')).map(style => style.textContent).join('\n')
+        return { embeddedStyle, originalStyles, stylesRemaining: svg.querySelectorAll('style').length }
+      } finally {
+        document.createElement = originalCreateElement
+        if (originalWrite) Object.defineProperty(navigator.clipboard, 'write', originalWrite)
+        else Reflect.deleteProperty(navigator.clipboard, 'write')
+      }
+    }) as any,
+  }) as { embeddedStyle: string, originalStyles: number, stylesRemaining: number }
+  expect(result.embeddedStyle).toMatch(/font-family:\s*Inter/i)
+  expect(result.embeddedStyle).toContain('data:application/octet-stream;base64,')
+  expect(result.stylesRemaining).toBe(result.originalStyles)
+}, 60000)
+
 test('png export does not clip the last table row', async () => {
   const columns = await evalInObsidian({
     vaultPath: getTemporaryVault().path,
