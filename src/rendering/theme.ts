@@ -31,8 +31,8 @@ export function nodeColorFn(settings: CodeBlockSettings): ColorFn {
   return (node, ctx) => (node.data.nodeColor as string | undefined) ?? byColoring(ctx)
 }
 
-const lineHeightPx = (lineHeight: string, fontSize: number) =>
-  lineHeight.endsWith('px') ? parseFloat(lineHeight) : parseFloat(lineHeight) * fontSize
+const lineHeightPx = (lineHeight: string | number, fontSize: number) =>
+  String(lineHeight).endsWith('px') ? parseFloat(String(lineHeight)) : parseFloat(String(lineHeight)) * fontSize
 
 // The classic theme paints with branch colour tokens; swap them for ours
 const isBranchPaint = (paint?: Paint) => paint?.startsWith('var(--mm-branch-')
