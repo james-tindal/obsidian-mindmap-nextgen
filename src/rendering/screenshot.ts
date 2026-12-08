@@ -26,11 +26,14 @@ export async function takeScreenshot(
   const cells = [...markmap.element.querySelectorAll<HTMLElement>('td, th')]
   const whiteSpaces = cells.map(cell => cell.style.whiteSpace)
   let pngDataUrl: string
+  const fontStyle = await createFontStyle(markmap.element as SVGSVGElement)
   try {
+    markmap.element.appendChild(fontStyle)
     cells.forEach(cell => { cell.style.whiteSpace = 'nowrap' })
     prepareSvgDom(screenshotSettings, markmap)
     pngDataUrl = await createPng(screenshotSettings, markmap)
   } finally {
+    fontStyle.remove()
     for (const { element, value, priority } of colors) {
       if (value) element.style.setProperty('color', value, priority)
       else element.style.removeProperty('color')
@@ -38,6 +41,47 @@ export async function takeScreenshot(
     cells.forEach((cell, i) => { cell.style.whiteSpace = whiteSpaces[i] })
   }
   copyImageToClipboard(pngDataUrl)
+}
+
+async function createFontStyle(svg: SVGSVGElement) {
+  const families = new Set(
+    [svg, ...svg.querySelectorAll('*')].flatMap(element =>
+      getComputedStyle(element).fontFamily.split(',').map(family => family.trim().replace(/^['"]|['"]$/g, '').toLowerCase()))
+  )
+  const rules: string[] = []
+  async function collect(ruleList: CSSRuleList, baseUrl: string) {
+    for (const rule of ruleList) {
+      if (rule instanceof CSSFontFaceRule && families.has(rule.style.fontFamily.replace(/^['"]|['"]$/g, '').toLowerCase())) {
+        const source = rule.style.getPropertyValue('src')
+        const urls = [...source.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)]
+        let embedded = source
+        for (const match of urls) {
+          if (match[2].startsWith('data:')) continue
+          const url = new URL(match[2], baseUrl).href
+          const response = await fetch(url)
+          if (!response.ok) throw new Error(`Failed to load screenshot font ${url}: ${response.status}`)
+          const blob = await response.blob()
+          const data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(reader.result as string)
+            reader.onerror = () => reject(reader.error)
+            reader.readAsDataURL(blob)
+          })
+          embedded = embedded.replace(match[0], `url("${data}")`)
+        }
+        const declarations = rule.style.cssText.replace(source, embedded)
+        rules.push(`@font-face { ${declarations} }`)
+      } else if (rule instanceof CSSGroupingRule) {
+        await collect(rule.cssRules, baseUrl)
+      }
+    }
+  }
+  for (const sheet of Array.from(document.styleSheets)) {
+    await collect(sheet.cssRules, sheet.href || document.baseURI)
+  }
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style')
+  style.textContent = rules.join('\n')
+  return style
 }
 
 const getThemeColors = (markmap: Markmap): ScreenshotColors => ({
