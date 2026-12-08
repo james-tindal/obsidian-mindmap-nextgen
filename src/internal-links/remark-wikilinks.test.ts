@@ -24,6 +24,15 @@ describe('remarkWikilinks', () => {
     expect(html('# R\n- [[target|display]]')).toBe('<a href="target">display</a>')
   })
 
+  test.each([
+    ['**alias**', '<strong>alias</strong>'],
+    ['*alias*', '<em>alias</em>'],
+    ['a **bold** and *italic* alias', 'a <strong>bold</strong> and <em>italic</em> alias'],
+  ])('preserves formatting in the alias %s', (alias, expected) => {
+    expect(html(`# R\n- before [[target|${alias}]] after [[other]]`))
+      .toBe(`before <a href="target">${expected}</a> after <a href="other">other</a>`)
+  })
+
   test('several wikilinks in one node are all converted', () => {
     expect(html('# R\n- [[x|y]] and [[z]]')).toBe('<a href="x">y</a> and <a href="z">z</a>')
   })
