@@ -91,6 +91,8 @@ function inlineToHtml(inline: Inline): string {
         : `<img src="${escapeHtml(inline.url)}" alt="${escapeHtml(inline.alt ?? '')}">`
     case 'embed' as Inline['type']:
       return `<mmng-embed linkText="${escapeHtml((inline as unknown as EmbedInline).linkText)}"></mmng-embed>`
+    case 'footnoteReference':
+      return `<sup>${escapeHtml(inline.label ?? inline.identifier)}</sup>`
     case 'break':
       return '<br>'
     case 'link':
