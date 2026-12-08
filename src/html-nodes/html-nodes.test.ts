@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parse } from '@markmap/parse'
 import { approximateMeasurer, renderTree } from '@markmap/render'
 import { primitivesToSVG } from '@markmap/render'
@@ -11,6 +11,25 @@ import { defaultContentPlugins } from '@markmap/render'
 
 
 const labelHtml = (markdown: string) => inlinesToHtml(parse(markdown).root.children[0].content)
+
+describe('pending HTML content', () => {
+  it.each(['math', 'code'])('defers %s elements only until their loader settles', async kind => {
+    vi.resetModules()
+    const { createHtmlNodesPlugin } = await import('./html-nodes')
+    const atom = createHtmlNodesPlugin(() => ({ width: 10, height: 10 })).atoms!.html as any
+    const deferred: Promise<unknown>[] = []
+    const measure = (value: string) => atom.measure(
+      { type: 'html', value }, { font: {} }, { defer: (task: Promise<unknown>) => deferred.push(task) })
+    measure(`literal mmng-${kind}-pending`)
+    expect(deferred).toHaveLength(0)
+    measure(`<span class="mmng-${kind}-pending">content</span>`)
+    expect(deferred).toHaveLength(1)
+    await Promise.all(deferred)
+    deferred.length = 0
+    measure(`<span class="mmng-${kind}-pending">content</span>`)
+    expect(deferred).toHaveLength(0)
+  })
+})
 
 describe('inlinesToHtml', () => {
   it('renders plain text', () => {
