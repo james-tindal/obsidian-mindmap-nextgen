@@ -14,6 +14,7 @@ export function loadMath() {
   return mathLoading
 }
 export const mathPendingClass = 'mmng-math-pending'
+export const pendingMath = () => mathLoaded ? undefined : loadMath()
 
 interface Prism { languages: Record<string, unknown>, highlight(code: string, grammar: unknown, language: string): string }
 let prism: Prism | undefined
@@ -24,6 +25,7 @@ export function loadCode() {
   return prismLoading
 }
 export const codePendingClass = 'mmng-code-pending'
+export const pendingCode = () => prism ? undefined : loadCode()
 
 function highlight(value: string, lang: string | null | undefined) {
   const grammar = lang && prism?.languages[lang]
