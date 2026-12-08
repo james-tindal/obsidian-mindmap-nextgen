@@ -134,6 +134,15 @@ describe('createTheme', () => {
     expect(createTheme(settings({ lineHeight: '1.5em' })).font.lineHeight).toBe(createTheme(settings()).font.size * 1.5)
   })
 
+  test.each([1.5, '1.5', '1.5em'])('lineHeight %j preserves the decimal multiplier', lineHeight => {
+    const theme = createTheme(settings({ lineHeight }))
+    expect(theme.font.lineHeight).toBe(theme.font.size * 1.5)
+  })
+
+  test('lineHeight in pixels is independent of the font size', () => {
+    expect(createTheme(settings({ lineHeight: '24px' })).font.lineHeight).toBe(24)
+  })
+
   test('text takes its colour from Obsidian', () => {
     expect(createTheme(settings()).tokens['mm-text']).toBe('var(--text-normal)')
   })
