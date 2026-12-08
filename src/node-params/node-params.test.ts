@@ -103,6 +103,12 @@ describe('node params (applyNodeParams)', () => {
     expect(inlinesToHtml(root.content)).toBe('R')
   })
 
+  test('params inside formatting apply without reaching the HTML serializer', () => {
+    const root = pipeline('# **hello <!-- nodeColor: red -->**')
+    expect(root.data.nodeColor).toBe('red')
+    expect(inlinesToHtml(root.content)).toBe('<strong>hello </strong>')
+  })
+
   test('params work on list items', () => {
     const a = pipeline('# R\n- a <!-- nodeColor: green; fold: this -->\n  - b').children[0]
     expect(a.data.nodeColor).toBe('green')

@@ -25,8 +25,18 @@ function convert(node: Nodes) {
 export const remarkNodeParams = () => (tree: Root) => convert(tree)
 
 export function applyNodeParams(node: MarkmapNode, inheritedNodeColor?: string) {
-  const comments = node.content.filter(isNodeParams)
-  node.content = node.content.filter(inline => !isNodeParams(inline))
+  const comments: (Inline & NodeParamsInline)[] = []
+  function removeParams(content: Inline[]): Inline[] {
+    return content.filter(inline => {
+      if (isNodeParams(inline)) {
+        comments.push(inline)
+        return false
+      }
+      if ('children' in inline) inline.children = removeParams(inline.children)
+      return true
+    })
+  }
+  node.content = removeParams(node.content)
   const last = node.content.at(-1)
   if (last?.type === 'text')
     last.value = last.value.trimEnd()
