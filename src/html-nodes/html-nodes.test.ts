@@ -32,6 +32,25 @@ describe('pending HTML content', () => {
 })
 
 describe('inlinesToHtml', () => {
+  it('renders a footnote reference and preserves its definition', () => {
+    const { root } = parse('# Heading[^1]\n\n[^1]: Note content')
+    expect(inlinesToHtml(root.content)).toBe('Heading<sup>1</sup>')
+    expect(root.notes).toEqual([
+      expect.objectContaining({
+        block: expect.objectContaining({
+          type: 'footnoteDefinition',
+          identifier: '1',
+          children: [expect.objectContaining({
+            type: 'paragraph',
+            children: [expect.objectContaining({ type: 'text', value: 'Note content' })]
+          })]
+        })
+      })
+    ])
+    expect(inlinesToHtml([{ type: 'footnoteReference', identifier: '<&', label: '<&' }]))
+      .toBe('<sup>&lt;&amp;</sup>')
+  })
+
   it('renders plain text', () => {
     expect(labelHtml('# a\n## plain')).toBe('plain')
   })
