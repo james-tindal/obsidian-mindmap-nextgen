@@ -40,14 +40,14 @@ function wrap(children: PhrasingContent[], { delimiter, type, allowSpace }: type
   tokens.forEach((token, index) => {
     if (!isDelimiter(token)) return void out.push(token)
 
-    const inner = out.slice(open + 1)
-    const canClose = open >= 0 && inner.length > 0 &&
-      !isSpace(edge(tokens[index - 1], true)) && (allowSpace || !hasSpace(inner))
-    if (canClose) {
-      out.splice(open)
-      out.push({ type, children: formatDelimited(inner as PhrasingContent[]) } as unknown as PhrasingContent)
-      open = -1
-      return
+    if (open >= 0 && out.length > open + 1 && !isSpace(edge(tokens[index - 1], true))) {
+      const inner = out.slice(open + 1)
+      if (allowSpace || !hasSpace(inner)) {
+        out.splice(open)
+        out.push({ type, children: formatDelimited(inner as PhrasingContent[]) } as unknown as PhrasingContent)
+        open = -1
+        return
+      }
     }
     out.push(token)
     const next = edge(tokens[index + 1], false)
