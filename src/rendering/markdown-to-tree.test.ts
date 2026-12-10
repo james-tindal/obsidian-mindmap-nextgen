@@ -215,6 +215,10 @@ describe('nested inline formatting', () => {
     expect(html('# ++a *b* c++')).toBe('<ins>a <em>b</em> c</ins>')
   })
 
+  test('unmatched insert delimiters retain their characters inside formatting', () => {
+    expect(html('# ++a ++ b++')).toBe('<ins>a ++ b</ins>')
+  })
+
   test('delimiters next to whitespace stay literal', () => {
     expect(html('# a ++ b ++ c')).toBe('a ++ b ++ c')
     expect(html('# 2^10 and 3^4')).toBe('2^10 and 3^4')
