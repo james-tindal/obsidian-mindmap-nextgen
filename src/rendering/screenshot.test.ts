@@ -48,6 +48,30 @@ test('a newer capture supersedes the first without corrupting styles or copying 
   expect(write).toHaveBeenCalledOnce()
 })
 
+test('embeds imported fonts using the imported stylesheet URL', async () => {
+  // happy-dom does not implement CSS imports, so supply the browser's rule shape.
+  vi.stubGlobal('CSSImportRule', class {})
+  const imported = new CSSStyleSheet()
+  imported.replaceSync('@font-face { font-family: Example; src: url("./example.woff2"); }')
+  Object.defineProperty(imported, 'href', { value: 'https://fixture.invalid/fonts/imported.css' })
+  const rule = Object.create(CSSImportRule.prototype)
+  Object.defineProperty(rule, 'styleSheet', { value: imported })
+  const outer = new CSSStyleSheet()
+  Object.defineProperty(outer, 'cssRules', { value: [rule] })
+  Object.defineProperty(outer, 'href', { value: 'https://fixture.invalid/main.css' })
+  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(
+    Object.assign([outer], { item: (index: number) => index === 0 ? outer : null }))
+  vi.spyOn(window, 'getComputedStyle').mockReturnValue({ fontFamily: 'Example' } as CSSStyleDeclaration)
+  const fetch = vi.fn(async () => ({ ok: true, blob: async () => new Blob(['font'], { type: 'font/woff2' }) }))
+  vi.stubGlobal('fetch', fetch)
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const fonts = await createFontStyle(svg)
+
+  expect(fetch).toHaveBeenCalledWith('https://fixture.invalid/fonts/example.woff2')
+  expect(fonts.textContent).toContain('data:font/woff2;base64,')
+})
+
 test.each([false, true])('a failed font source does not prevent font collection (network error: %s)', async networkError => {
   const sheet = document.createElement('style')
   sheet.textContent = '@font-face { font-family: Example; src: url("data:font/woff2;base64,AAAA"), url("https://fixture.invalid/missing.woff"); }'
