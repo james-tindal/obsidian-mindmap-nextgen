@@ -108,6 +108,23 @@ describe('inline formatting', () => {
     expect(html('# C ==mark==')).toBe('C <mark>mark</mark>')
   })
 
+  test.each(['**file**', '*file*', '~file~', '==file==', '^file^', '++file++'])('keeps unaliased target %s literal', target => {
+    expect(html(`# [[${target}]]`)).toBe(`<a href="${target}">${target}</a>`)
+  })
+
+  test('adjacent block-reference targets do not pair their carets', () => {
+    expect(html('# [[a#^one]][[b#^two]]'))
+      .toBe('<a href="a#^one">a#^one</a><a href="b#^two">b#^two</a>')
+  })
+
+  test.each(['**bold**', '*italic*', '==mark==', '~sub~', '^sup^', '++insert++', '**bold ^sup^**'])('keeps alias %s literal', alias => {
+    expect(html(`# before [[target|${alias}]] after`)).toBe(`before <a href="target">${alias}</a> after`)
+  })
+
+  test('alias delimiters cannot close formatting outside their link', () => {
+    expect(html('# ^before [[target|alias^]]')).toBe('^before <a href="target">alias^</a>')
+  })
+
   test('insert, subscript and superscript become HTML', () => {
     expect(html('# C ++ins++ H~2~O x^2^'))
       .toBe('C <ins>ins</ins> H<sub>2</sub>O x<sup>2</sup>')
