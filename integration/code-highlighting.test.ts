@@ -26,8 +26,11 @@ test('code in a mindmap tab is syntax highlighted', async () => {
         ?.view.containerEl.querySelector('svg.markmap foreignObject code')
       await lib.waitUntil({
         timeoutInMilliseconds: 10_000,
-        message: 'the code node must render',
-        predicate: () => !!findCode()?.textContent?.includes("const"),
+        message: 'the code node must finish syntax highlighting',
+        predicate: () => {
+          const code = findCode()
+          return !!code?.querySelector('span') && !code.classList.contains('mmng-code-pending')
+        },
       })
       const code = findCode()!
       return {
