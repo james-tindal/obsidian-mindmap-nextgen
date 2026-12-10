@@ -159,6 +159,16 @@ describe('inlinesToHtml: images and marks', () => {
       .toBe('<img src="https://example.com/a.png" alt="alt">')
   })
 
+  it('preserves explicit image dimensions from the parser', () => {
+    const { root } = parse('# <img src="photo.png" width="120" height="80" alt="Photo">')
+    expect(inlinesToHtml(root.content)).toBe('<img src="photo.png" alt="Photo" width="120" height="80">')
+  })
+
+  it.each([0, -1, Infinity, NaN, '120" onload="alert(1)'])('omits invalid image dimensions: %j', width => {
+    expect(inlinesToHtml([{ type: 'image', url: 'photo.png', data: { width } }]))
+      .toBe('<img src="photo.png" alt="">')
+  })
+
   it('drops javascript: image sources', () => {
     expect(labelHtml('# a\n## ![alt](javascript:alert(1))')).toBe('')
   })
