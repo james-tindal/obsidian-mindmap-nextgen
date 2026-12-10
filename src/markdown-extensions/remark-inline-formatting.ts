@@ -5,7 +5,7 @@ import { isLiteralWikiLabel } from '../internal-links/wikilink-syntax'
 // Custom inline nodes, rendered by inlineToHtml
 export interface FormattingInline { type: 'sub' | 'sup' | 'ins', children: PhrasingContent[] }
 
-interface Delimiter { type: 'delimiter' }
+interface Delimiter { type: 'delimiter', value: string }
 type Token = PhrasingContent | Delimiter
 
 const delimiters = [
@@ -31,7 +31,7 @@ function wrap(children: PhrasingContent[], { delimiter, type, allowSpace }: type
   const tokens: Token[] = children.flatMap((child): Token[] =>
     child.type !== 'text' ? [child] :
       child.value.split(delimiter).flatMap((part, index): Token[] => [
-        ...index ? [{ type: 'delimiter' } as const] : [],
+        ...index ? [{ type: 'delimiter', value: delimiter } as const] : [],
         ...part ? [{ type: 'text', value: part } as const] : [],
       ]))
 
@@ -55,7 +55,7 @@ function wrap(children: PhrasingContent[], { delimiter, type, allowSpace }: type
   })
 
   return out.reduce<PhrasingContent[]>((result, token) => {
-    const node: PhrasingContent = isDelimiter(token) ? { type: 'text', value: delimiter } : token
+    const node: PhrasingContent = isDelimiter(token) ? { type: 'text', value: token.value } : token
     const last = result.at(-1)
     if (last?.type === 'text' && node.type === 'text') last.value += node.value
     else result.push(node.type === 'text' ? { ...node } : node)
