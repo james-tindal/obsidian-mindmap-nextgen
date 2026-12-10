@@ -7,7 +7,7 @@ import { parseNodeParams } from './parser'
 interface NodeParamsInline { type: 'nodeParams', value: string }
 const isNodeParams = (inline: Inline): inline is Inline & NodeParamsInline => (inline.type as string) === 'nodeParams'
 
-const labelParents = ['heading', 'paragraph', 'strong', 'emphasis', 'delete', 'link']
+const labelParents = ['heading', 'paragraph', 'strong', 'emphasis', 'delete', 'link', 'ins', 'sub', 'sup', 'mark']
 const comment = (html: string) => html.trim().match(/^<!--([\s\S]*?)-->$/)?.[1]
 const isMarkmapDirective = (body: string) => /^\s*markmap:/.test(body)
 
