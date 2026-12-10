@@ -1,4 +1,5 @@
 import type { Nodes, PhrasingContent, Root } from 'mdast'
+import { isLiteralWikiLabel } from '../internal-links/wikilink-syntax'
 
 
 // Custom inline nodes, rendered by inlineToHtml
@@ -75,6 +76,7 @@ function isSubscript(node: Nodes) {
 }
 
 function convert(node: Nodes) {
+  if (isLiteralWikiLabel(node)) return
   if (!('children' in node)) return
   const children = (node.children as Nodes[]).map((child): Nodes => {
     const subscript = isSubscript(child)

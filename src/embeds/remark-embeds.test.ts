@@ -14,6 +14,10 @@ describe('remarkEmbeds', () => {
     expect(html('# R\n- ![[note]]')).toBe('<mmng-embed linkText="note"></mmng-embed>')
   })
 
+  test.each(['**file**', '*file*', '~file~', '==file==', '^file^', '++file++'])('keeps embed path %s literal', path => {
+    expect(html(`# R\n- ![[${path}|200]]`)).toBe(`<mmng-embed linkText="${path}|200"></mmng-embed>`)
+  })
+
   test('the link text keeps subpaths and sizes', () => {
     expect(html('# R\n- ![[note#Heading]]')).toBe('<mmng-embed linkText="note#Heading"></mmng-embed>')
     expect(html('# R\n- ![[image.png|200]]')).toBe('<mmng-embed linkText="image.png|200"></mmng-embed>')

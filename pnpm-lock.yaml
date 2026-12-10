@@ -207,6 +207,15 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
+      mdast-util-from-markdown:
+        specifier: ^2.1.0
+        version: 2.1.0(supports-color@8.1.1)
+      micromark-util-types:
+        specifier: ^2.0.3
+        version: 2.0.3
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
 
 packages:
 

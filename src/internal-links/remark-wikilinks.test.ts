@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { buildSync } from 'esbuild'
 import { parse } from '@markmap/parse'
 import type { MarkmapNode } from '@markmap/core'
 import { toPlainText } from '@markmap/core'
@@ -24,13 +27,68 @@ describe('remarkWikilinks', () => {
     expect(html('# R\n- [[target|display]]')).toBe('<a href="target">display</a>')
   })
 
-  test.each([
-    ['**alias**', '<strong>alias</strong>'],
-    ['*alias*', '<em>alias</em>'],
-    ['a **bold** and *italic* alias', 'a <strong>bold</strong> and <em>italic</em> alias'],
-  ])('preserves formatting in the alias %s', (alias, expected) => {
+  test.each(['**alias**', '*alias*', 'a **bold** and *italic* alias'])('keeps alias %s literal', alias => {
     expect(html(`# R\n- before [[target|${alias}]] after [[other]]`))
-      .toBe(`before <a href="target">${expected}</a> after <a href="other">other</a>`)
+      .toBe(`before <a href="target">${alias}</a> after <a href="other">other</a>`)
+  })
+
+  test.each(['**file**', '*file*', '~file~', '==file==', '^file^', '++file++'])('keeps target %s literal', target => {
+    expect(first(`# R\n- [[${target}|alias]]`).content).toEqual([
+      { type: 'link', url: target, title: null, children: [{ type: 'text', value: 'alias' }] }
+    ])
+  })
+
+  test('an empty alias terminates and stays empty', () => {
+    const bundle = buildSync({
+      entryPoints: [fileURLToPath(new URL('./wikilink-syntax.ts', import.meta.url))],
+      bundle: true, write: false, format: 'esm', platform: 'node'
+    })
+    const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64')
+    const script = `import {parse} from '@markmap/parse'; import {remarkObsidianLinks} from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(parse('# [[target|]]', {plugins:[remarkObsidianLinks]}).root.content))`
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 5000 })
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.stdout)).toEqual([
+      { type: 'link', url: 'target', title: null, children: [{ type: 'text', value: '' }] }
+    ])
+  })
+
+  // Observed with Obsidian 1.15.1 MarkdownRenderer.
+  test.each([
+    ['[[target|[bracket]]]', '<a href="target">[bracket</a>]'],
+    ['[[target|[a [b] c]]]', '<a href="target">[a [b] c</a>]'],
+    ['[[target|`a]]b`]]', '<a href="target">`a</a>b`]]'],
+    ['[[target|$a]]b$]]', '<a href="target">$a</a>b$]]'],
+    ['[[target|a\\]]b]]', '<a href="target">a\\</a>b]]'],
+    ['[[target|**bold**]]', '<a href="target">**bold**</a>'],
+    ['[[target|]]', '<a href="target"></a>'],
+  ])('matches Obsidian for %s', (source, expected) => {
+    expect(html(`# R\n- ${source}`)).toBe(expected)
+  })
+
+  test.each(['``a]]b`]]', '```a]]b``]]'])('unmatched backticks do not hide the closer in %s', source => {
+    const [alias, remainder] = source.split(']]')
+    expect(html(`# R\n- [[target|${source}`)).toBe(`<a href="target">${alias}</a>${remainder}]]`)
+  })
+
+  test('does not produce nested links in an alias', () => {
+    expect(html('# R\n- [[target|a [link](url)]]'))
+      .toBe('<a href="target">a [link](url)</a>')
+  })
+
+  test.each(['[inner][ref]', '[ref][]', '[ref]'])('does not create nested anchors for %s', reference => {
+    const content = html(`# R\n- [[target|${reference}]]\n\n[ref]: https://example.com`)
+    expect(content.match(/<a /g)).toHaveLength(1)
+    expect(content).not.toContain('href="https://example.com"')
+  })
+
+  test('keeps formatting around a reference link literal inside an alias', () => {
+    expect(html('# R\n- [[target|**before [inner][ref] after**]]\n\n[ref]: https://example.com'))
+      .toBe('<a href="target">**before [inner][ref] after**</a>')
+  })
+
+  test.each(['[[target', '[[target|alias', '![[path'])('preserves incomplete syntax %s', source => {
+    expect(toPlainText(first(`# R\n- ${source}`).content)).toBe(source)
   })
 
   test('several wikilinks in one node are all converted', () => {
