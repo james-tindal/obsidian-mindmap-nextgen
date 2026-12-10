@@ -13,11 +13,15 @@
   "dependencies": {
     "@codemirror/state": "^6.7.5",
     "@codemirror/view": "^6.43.12",
+    "@markmap/core": "1.0.0",
+    "@markmap/parse": "1.0.0",
+    "@markmap/render": "1.0.0",
+    "@markmap/toolbar": "1.0.0",
+    "@markmap/view": "1.0.0",
     "@obsidian-typings/obsidian-public-latest": "^6.36.0",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/d3": "^7.4.3",
     "@types/d3-zoom": "^3.0.8",
-    "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.20.3",
     "@types/ramda": "^0.32.0",
     "@typescript-eslint/parser": "^8.70.0",
@@ -54,13 +58,10 @@
     "eslint": "^10.10.0",
     "fork-ts-checker-webpack-plugin": "^9.1.0",
     "gray-matter": "^4.0.3",
-    "markmap-common": "^0.18.9",
-    "markmap-lib": "^0.18.12",
-    "markmap-toolbar": "^0.18.12",
-    "markmap-view": "^0.18.12",
     "obsidian": "1.13.1",
     "obsidian-integration-testing": "^17.5.1",
     "ramda": "^0.32.0",
+    "remark-math": "^6.0.0",
     "style-loader": "^4.0.0",
     "tsconfig-paths-webpack-plugin": "^4.2.0",
     "tslib": "^2.8.1",
@@ -70,5 +71,13 @@
     "webpack": "^5.111.0",
     "webpack-cli": "^7.2.3",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "mdast-util-from-markdown": "^2.1.0",
+    "micromark-util-types": "^2.0.3",
+    "unified": "^11.0.5"
   }
 }

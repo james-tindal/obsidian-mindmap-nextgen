@@ -1,10 +1,10 @@
-import { IMarkmapOptions } from 'markmap-view'
+import type { ViewOptions } from '@markmap/view'
+import type { MarkmapNode } from '@markmap/core'
 import { Component, TFile } from 'obsidian'
-import { IPureNode } from 'markmap-common'
 
 import { FileSettings, globalSettings } from 'src/settings/filesystem'
 import { ScreenshotColors, takeScreenshot } from 'src/rendering/screenshot'
-import { createMarkmap, getOptions, transformMarkdown, splitMarkdown } from './renderer-common'
+import { createMarkmap, transformMarkdown, splitMarkdown } from './renderer-common'
 import { MindmapTab } from 'src/utilities/types'
 import { registerInternalLinks } from 'src/internal-links/handle-internal-links'
 
@@ -12,13 +12,13 @@ import { registerInternalLinks } from 'src/internal-links/handle-internal-links'
 export type TabRenderer = ReturnType<typeof TabRenderer>
 export function TabRenderer(containerEl: MindmapTab.View['containerEl'], component: Component) {
   const contentEl = containerEl.children[1]
-  const { svg, markmap, toolbar } = createMarkmap({ parent: contentEl, toolbar: true })
+  const { svg, markmap, toolbar, getOptions } = createMarkmap({ parent: contentEl, toolbar: true })
 
   const state: {
     file?: TFile
     hasRendered: boolean
     screenshotColors?: ScreenshotColors
-    markmapOptions?: Partial<IMarkmapOptions>
+    markmapOptions?: ViewOptions
   } = {
     hasRendered: false
   }
@@ -36,12 +36,8 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     }
   }
 
-  // This relies on firstRender having already happened, so state.markmapOptions is set.
   function collapseAll() {
-    markmap.setData(markmap.state.data, {
-      ...state.markmapOptions,
-      initialExpandLevel: 0,
-    })
+    markmap.foldAll()
   }
 
   async function firstRender(file: TFile) {
@@ -68,11 +64,10 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
 
     state.markmapOptions = markmapOptions
 
-    await markmap.setData(rootNode, markmapOptions)
+    markmap.setTree(rootNode, markmapOptions)
   }
 
-  function addTitleToRootNode(root: IPureNode, title: string) {
-    if (root.content == '') root.content = title
-    else root = { content: title, children: [root] }
+  function addTitleToRootNode(root: MarkmapNode, title: string) {
+    if (root.content.length === 0) root.content = [{ type: 'text', value: title }]
   }
 }

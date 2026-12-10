@@ -1,60 +1,10 @@
 import type { EmbedContext } from '@obsidian-typings/obsidian-public-latest'
-import { ITransformPlugin } from 'markmap-lib'
 import { MarkdownRenderer, parseLinktext, TFile } from 'obsidian'
 
 import { plugin } from 'src/core/main'
 import { getActiveFile } from 'src/views/get-active-file'
 import MindmapView from 'src/views/view'
 import views from 'src/views/views'
-
-
-export const embedPlugin: ITransformPlugin = {
-  name: 'mmng-embed',
-  transform(hooks) {
-    hooks.parser.tap(md => {
-      md.inline.ruler.before('emphasis', 'mmng_embed', (state, silent) => {
-        const { matched, length, linkText } = parseMain(state.src.slice(state.pos))
-        if (!matched) return false
-        if (silent) return true
-
-        const token = state.push('mmng_embed', 'mmng-embed', 0)
-        token.attrSet('linkText', linkText)
-
-        state.pos += length
-        return true
-      })
-
-      md.renderer.rules.mmng_embed = (tokens, idx) => {
-        const token = tokens[idx]
-        const attrs = (token.attrs || [])
-          .map(([key, value]) => `${key}="${value}"`)
-          .join(' ')
-        
-        return `<mmng-embed ${attrs}></mmng-embed>`
-      }
-    })
-
-    return {}
-  }
-}
-
-function parseMain(str: string) {
-  const match = 
-    /^!\[\[(?<linkText>.+)]]/
-      .exec(str)
-
-  const linkText = match?.groups?.linkText
-  if (!match || !linkText)
-    return {
-      matched: false as const
-    }
-
-  return {
-    matched: true as const,
-    length: match[0].length,
-    linkText
-  }
-}
 
 
 class EmbedElement extends HTMLElement {

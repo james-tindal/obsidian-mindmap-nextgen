@@ -264,7 +264,7 @@ const NodeTextLineHeight = SettingComponent({
   name: strings.settings.settings.lineHeight.name,
   description: strings.settings.settings.lineHeight.description,
   key: 'lineHeight',
-  control: numberText(strings.settings.settings.lineHeight.placeholder),
+  control: text(strings.settings.settings.lineHeight.placeholder),
 })
 
 const VerticalSpacing = SettingComponent({
