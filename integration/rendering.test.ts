@@ -653,6 +653,21 @@ describe('tab view', () => {
     expect(texts(map)).toEqual(expect.arrayContaining(['a', 'b']))
   })
 
+  test('an image-only heading is kept instead of the note title', async () => {
+    await evalInObsidian({
+      vaultPath: getTemporaryVault().path,
+      callback: async ({ app }) => {
+        await app.vault.create('heading-image.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>')
+      },
+    })
+    const path = await createNote(note('# ![](heading-image.svg)\n## child'), 'Image heading source')
+    await openNote(path)
+    await openTab()
+    const map = await readMap('tab')
+    expect(map.nodes.some(node => node.html.includes('<img'))).toBe(true)
+    expect(texts(map)).not.toContain('Image heading source')
+  })
+
   test('a heading root is kept instead of the note title', async () => {
     const path = await createNote(note('# My heading\n## child'), 'Ignored title')
     await openNote(path)
