@@ -43,7 +43,7 @@ export async function takeScreenshot(
   copyImageToClipboard(pngDataUrl)
 }
 
-async function createFontStyle(svg: SVGSVGElement) {
+export async function createFontStyle(svg: SVGSVGElement) {
   const families = new Set(
     [svg, ...svg.querySelectorAll('*')].flatMap(element =>
       getComputedStyle(element).fontFamily.split(',').map(family => family.trim().replace(/^['"]|['"]$/g, '').toLowerCase()))
@@ -58,16 +58,20 @@ async function createFontStyle(svg: SVGSVGElement) {
         for (const match of urls) {
           if (match[2].startsWith('data:')) continue
           const url = new URL(match[2], baseUrl).href
-          const response = await fetch(url)
-          if (!response.ok) throw new Error(`Failed to load screenshot font ${url}: ${response.status}`)
-          const blob = await response.blob()
-          const data = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader()
-            reader.onload = () => resolve(reader.result as string)
-            reader.onerror = () => reject(reader.error)
-            reader.readAsDataURL(blob)
-          })
-          embedded = embedded.replace(match[0], `url("${data}")`)
+          try {
+            const response = await fetch(url)
+            if (!response.ok) throw new Error(`Failed to load screenshot font ${url}: ${response.status}`)
+            const blob = await response.blob()
+            const data = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader()
+              reader.onload = () => resolve(reader.result as string)
+              reader.onerror = () => reject(reader.error)
+              reader.readAsDataURL(blob)
+            })
+            embedded = embedded.replace(match[0], `url("${data}")`)
+          } catch (error) {
+            console.warn(`Screenshot font source could not be embedded: ${url}`, error)
+          }
         }
         const declarations = rule.style.cssText.replace(source, embedded)
         rules.push(`@font-face { ${declarations} }`)
