@@ -48,6 +48,9 @@ function tableToHtml({ children: [header, ...rows], align }: TableInline['table'
   return `<table><thead>${cells('th', header)}</thead><tbody>${rows.map(row => cells('td', row)).join('')}</tbody></table>`
 }
 
+const imageDimension = (name: 'width' | 'height', value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? ` ${name}="${value}"` : ''
+
 function inlineToHtml(inline: Inline): string {
   switch (inline.type) {
     case 'text':
@@ -88,7 +91,7 @@ function inlineToHtml(inline: Inline): string {
     case 'image':
       return isUnsafeUrl(inline.url)
         ? ''
-        : `<img src="${escapeHtml(inline.url)}" alt="${escapeHtml(inline.alt ?? '')}">`
+        : `<img src="${escapeHtml(inline.url)}" alt="${escapeHtml(inline.alt ?? '')}"${imageDimension('width', inline.data && 'width' in inline.data ? inline.data.width : undefined)}${imageDimension('height', inline.data && 'height' in inline.data ? inline.data.height : undefined)}>`
     case 'embed' as Inline['type']:
       return `<mmng-embed linkText="${escapeHtml((inline as unknown as EmbedInline).linkText)}"></mmng-embed>`
     case 'footnoteReference':
