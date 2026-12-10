@@ -5,12 +5,47 @@ vi.mock('src/settings/filesystem', () => ({ globalSettings: {}, ScreenshotBgStyl
 vi.mock('d3-svg-to-png', () => ({ default: vi.fn() }))
 vi.mock('obsidian', () => ({ Notice: vi.fn() }))
 
-import { createFontStyle } from './screenshot'
+import d3SvgToPng from 'd3-svg-to-png'
+import type { Markmap } from '@markmap/view'
+import { createFontStyle, takeScreenshot } from './screenshot'
 
 afterEach(() => {
   document.head.innerHTML = ''
+  document.body.innerHTML = ''
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+test('a newer capture supersedes the first without corrupting styles or copying its result', async () => {
+  vi.useFakeTimers()
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.style.color = 'green'
+  document.body.append(svg)
+  const markmap = { element: svg, fit: vi.fn(), options: { duration: 0 }, transform: { k: 1 } } as unknown as Markmap
+  const write = vi.fn().mockResolvedValue(undefined)
+  vi.spyOn(navigator.clipboard, 'write').mockImplementation(write)
+  vi.stubGlobal('ClipboardItem', class {})
+  let finishFirst!: (value: string) => void
+  let finishSecond!: (value: string) => void
+  vi.mocked(d3SvgToPng)
+    .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve }))
+    .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve }))
+
+  const first = takeScreenshot(markmap, { text: 'red', background: 'white' })
+  await vi.advanceTimersByTimeAsync(50)
+  expect(svg.style.color).toBe('red')
+  const second = takeScreenshot(markmap, { text: 'blue', background: 'white' })
+  await vi.advanceTimersByTimeAsync(50)
+  expect(svg.style.color).toBe('blue')
+  finishFirst('data:image/png;base64,AA==')
+  await first
+  expect(svg.style.color).toBe('blue')
+  expect(write).not.toHaveBeenCalled()
+  finishSecond('data:image/png;base64,AQ==')
+  await second
+  expect(svg.style.color).toBe('green')
+  expect(write).toHaveBeenCalledOnce()
 })
 
 test.each([false, true])('a failed font source does not prevent font collection (network error: %s)', async networkError => {

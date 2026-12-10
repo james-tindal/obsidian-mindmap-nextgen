@@ -10,10 +10,16 @@ export interface ScreenshotColors {
   text: string;
 }
 
+const captures = new WeakMap<Markmap, { restore: () => void }>()
+
 export async function takeScreenshot(
   markmap: Markmap,
   frontmatterColors: ScreenshotColors
 ) {
+  captures.get(markmap)?.restore()
+  const capture = { restore: () => {} }
+  captures.set(markmap, capture)
+  const isCurrent = () => captures.get(markmap) === capture
   const themeColors = getThemeColors(markmap)
   const screenshotSettings = getScreenshotSettings(frontmatterColors, themeColors)
   const elements = [markmap.element as SVGSVGElement, ...markmap.element.querySelectorAll('div')]
@@ -25,22 +31,30 @@ export async function takeScreenshot(
   // The capture inlines each cell's width, so wider text in the image would wrap and overflow the node
   const cells = [...markmap.element.querySelectorAll<HTMLElement>('td, th')]
   const whiteSpaces = cells.map(cell => cell.style.whiteSpace)
-  let pngDataUrl: string
-  const fontStyle = await createFontStyle(markmap.element as SVGSVGElement)
-  try {
-    markmap.element.appendChild(fontStyle)
-    cells.forEach(cell => { cell.style.whiteSpace = 'nowrap' })
-    prepareSvgDom(screenshotSettings, markmap)
-    pngDataUrl = await createPng(screenshotSettings, markmap)
-  } finally {
-    fontStyle.remove()
+  let restored = false
+  let fontStyle: SVGStyleElement | undefined
+  capture.restore = () => {
+    if (restored) return
+    restored = true
+    fontStyle?.remove()
     for (const { element, value, priority } of colors) {
       if (value) element.style.setProperty('color', value, priority)
       else element.style.removeProperty('color')
     }
     cells.forEach((cell, i) => { cell.style.whiteSpace = whiteSpaces[i] })
   }
-  copyImageToClipboard(pngDataUrl)
+  try {
+    fontStyle = await createFontStyle(markmap.element as SVGSVGElement)
+    if (!isCurrent()) return
+    markmap.element.appendChild(fontStyle)
+    cells.forEach(cell => { cell.style.whiteSpace = 'nowrap' })
+    prepareSvgDom(screenshotSettings, markmap)
+    const pngDataUrl = await createPng(screenshotSettings, markmap, isCurrent)
+    if (isCurrent() && pngDataUrl) copyImageToClipboard(pngDataUrl)
+  } finally {
+    capture.restore()
+    if (isCurrent()) captures.delete(markmap)
+  }
 }
 
 export async function createFontStyle(svg: SVGSVGElement) {
@@ -132,19 +146,19 @@ function setTextColor(textColor: string, markmap: Markmap) {
     })
 }
 
-function createPng({ background }: ScreenshotColors, markmap: Markmap) {
+function createPng({ background }: ScreenshotColors, markmap: Markmap, isCurrent: () => boolean) {
   const svg = markmap.element as SVGSVGElement
 
   markmap.fit()
   // fit() animates the view, and the capture must wait until it has settled
   return new Promise(resolve => setTimeout(resolve, (markmap.options.duration ?? 0) + 50)).then(() =>
-    d3SvgToPng(svg, 'markmap.png', {
+    isCurrent() ? d3SvgToPng(svg, 'markmap.png', {
       scale: 2 / markmap.transform.k,
       format: 'png',
       download: false,
       background,
       quality: 1,
-    }))
+    }) : undefined)
 }
 
 function copyImageToClipboard(pngDataUrl: string) {
