@@ -44,6 +44,7 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     if (state.hasRendered) return
     state.hasRendered = true
     await render(file)
+    while (markmap.result?.pending) await markmap.result.pending
     markmap.fit()
   }
 

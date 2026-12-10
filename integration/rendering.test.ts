@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import type { WorkspaceLeaf } from 'obsidian'
 import { afterEach, describe, expect, test } from 'vitest'
 import { evalInObsidian } from 'obsidian-integration-testing'
@@ -651,6 +652,42 @@ describe('tab view', () => {
     const map = await readMap('tab')
     expect(texts(map)).not.toContain('No title source')
     expect(texts(map)).toEqual(expect.arrayContaining(['a', 'b']))
+  })
+
+  test('the initial fit waits for an image-only heading to load', async () => {
+    let release!: () => void
+    const ready = new Promise<void>(resolve => { release = resolve })
+    const server = createServer(async (_request, response) => {
+      await ready
+      response.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' })
+      response.end('<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1000"></svg>')
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const address = server.address()
+      if (!address || typeof address === 'string') throw new Error('Missing image server address')
+      const path = await createNote(note(`# ![](http://127.0.0.1:${address.port}/heading.svg)`))
+      await openNote(path)
+      await openTab()
+      await evalInObsidian({
+        vaultPath: getTemporaryVault().path,
+        callback: async ({ app, lib }) => {
+          await lib.waitUntil({
+            predicate: () => !!app.workspace.getLeavesOfType('mindmap-nextgen-plugin')[0]
+              ?.view.containerEl.querySelector('svg.markmap foreignObject img'),
+            message: 'The image label must appear before the image loads',
+          })
+        },
+      })
+      release()
+      const map = await readMap('tab')
+      expect(map.widthRatio).toBeLessThan(1.05)
+      expect(map.heightRatio).toBeLessThan(1.05)
+    } finally {
+      release()
+      server.closeAllConnections()
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+    }
   })
 
   test('an image-only heading is kept instead of the note title', async () => {
