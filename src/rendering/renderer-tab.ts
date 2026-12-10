@@ -1,5 +1,5 @@
 import type { ViewOptions } from '@markmap/view'
-import { toPlainText, type MarkmapNode } from '@markmap/core'
+import type { MarkmapNode } from '@markmap/core'
 import { Component, TFile } from 'obsidian'
 
 import { FileSettings, globalSettings } from 'src/settings/filesystem'
@@ -68,6 +68,6 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
   }
 
   function addTitleToRootNode(root: MarkmapNode, title: string) {
-    if (toPlainText(root.content) === '') root.content = [{ type: 'text', value: title }]
+    if (root.content.length === 0) root.content = [{ type: 'text', value: title }]
   }
 }
