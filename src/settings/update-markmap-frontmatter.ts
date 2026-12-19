@@ -16,5 +16,5 @@ export function updateMarkmapFrontmatter(markdown: string, key: string | symbol,
   else doc.delete('markmap')
 
   const body = markdown.slice(contentStart)
-  return doc.contents ? `---\n${doc.toString()}---\n${body}` : body
+  return isMap(doc.contents) && doc.contents.items.length ? `---\n${doc.toString()}---\n${body}` : body
 }
