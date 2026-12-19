@@ -17,6 +17,7 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
   const state: {
     file?: TFile
     hasRendered: boolean
+    root?: MarkmapNode
     screenshotColors?: ScreenshotColors
     markmapOptions?: ViewOptions
   } = {
@@ -43,9 +44,9 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
   async function firstRender(file: TFile) {
     if (state.hasRendered) return
     state.hasRendered = true
-    await render(file)
-    while (markmap.result?.pending) await markmap.result.pending
-    markmap.fit()
+    const root = await render(file)
+    while (state.root === root && markmap.result?.pending) await markmap.result.pending
+    if (root && state.root === root) markmap.fit()
   }
 
   async function render(file: TFile, content?: string) {
@@ -66,6 +67,8 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     state.markmapOptions = markmapOptions
 
     markmap.setTree(rootNode, markmapOptions)
+    state.root = rootNode
+    return rootNode
   }
 
   function addTitleToRootNode(root: MarkmapNode, title: string) {
