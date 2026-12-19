@@ -3,9 +3,7 @@ import { updateMarkmapFrontmatter } from './update-markmap-frontmatter'
 
 import { splitMarkdown } from 'src/rendering/renderer-common'
 
-export function createSettingsProxy<Type extends 'file' | 'codeBlock'>(type: Type, editor: Editor) {
-  const markdown = editor.getValue()
-  const { settings } = splitMarkdown(type, markdown)
+export function createSettingsProxy<Type extends 'file' | 'codeBlock'>(type: Type, editor: Editor, settings = splitMarkdown(type, editor.getValue()).settings) {
 
   function persist(key: string | symbol, value: unknown) {
     const markdown = editor.getValue()

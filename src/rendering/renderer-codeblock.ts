@@ -36,7 +36,7 @@ export function CodeBlockRenderer(codeBlock: CodeBlock) {
   SizeManager(containerEl, svg, settings, { editable: editor !== undefined })
 
   if (markdownView?.getMode() === 'source' && editor)
-    SettingsDialog(codeBlock, codeBlockSettings, editor)
+    SettingsDialog(codeBlock, codeBlockSettings, fileSettings, editor)
 
   render()
   // Blocks without an editor (embeds, canvas cards) can render before their
@@ -173,8 +173,8 @@ function SizeManager(containerEl: CodeBlock['containerEl'], svg: SVGSVGElement, 
   Callbag.subscribe(fromEvent(document, 'mouseup'), settings.saveHeight)
 }
 
-function SettingsDialog(codeBlock: CodeBlock, codeBlockSettings: CodeBlockSettings, editor: Editor) {
-  const fileSettingsProxy = createSettingsProxy('file', editor)
+function SettingsDialog(codeBlock: CodeBlock, codeBlockSettings: CodeBlockSettings, fileSettings: FileSettings, editor: Editor) {
+  const fileSettingsProxy = createSettingsProxy('file', editor, fileSettings)
 
   const codeBlockProxy = new Proxy(codeBlockSettings, {
     set<Key extends keyof CodeBlockSettings>(_: unknown, key: Key, value: CodeBlockSettings[Key]) {
