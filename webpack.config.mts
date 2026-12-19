@@ -30,6 +30,7 @@ const config: ConfigurationFactory = (env, argv) => ({
     ],
   },
   plugins: [
+    { apply: rejectNodeGlobals },
     new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
     new CopyPlugin({
       patterns: [
@@ -47,6 +48,23 @@ const config: ConfigurationFactory = (env, argv) => ({
   optimization: { splitChunks: false }
 })
 export default config
+
+function rejectNodeGlobals(compiler: webpack.Compiler) {
+  compiler.hooks.normalModuleFactory.tap('RejectNodeGlobals', factory => {
+    for (const type of ['javascript/auto', 'javascript/esm', 'javascript/dynamic']) {
+      factory.hooks.parser.for(type).tap('RejectNodeGlobals', parser => {
+        if (!(parser instanceof webpack.javascript.JavascriptParser)) throw new Error(`Expected JavaScript parser for ${type}`)
+        for (const name of ['Buffer', 'process', 'global', '__dirname', '__filename', 'setImmediate', 'clearImmediate']) {
+          parser.hooks.expression.for(name).tap({ name: 'RejectNodeGlobals', stage: -10000 }, expression => {
+            const error = new webpack.WebpackError(`Unsupported Node global: ${name}`)
+            error.loc = parser.getLocation(expression)
+            parser.state.module.addError(error)
+          })
+        }
+      })
+    }
+  })
+}
 
 function getMode(mode: string) {
   if (['development', 'production'].includes(mode))
