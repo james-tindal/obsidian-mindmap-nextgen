@@ -90,7 +90,15 @@ export async function createFontStyle(svg: SVGSVGElement) {
         const declarations = rule.style.cssText.replace(source, embedded)
         rules.push(`@font-face { ${declarations} }`)
       } else if (rule instanceof CSSImportRule && rule.styleSheet) {
-        await collect(rule.styleSheet.cssRules, rule.styleSheet.href || baseUrl)
+        let importedRules: CSSRuleList
+        try {
+          importedRules = rule.styleSheet.cssRules
+        } catch (error) {
+          if (!(error instanceof DOMException) || error.name !== 'SecurityError') throw error
+          console.warn(`Screenshot skipped stylesheet: ${rule.styleSheet.href}`, error)
+          continue
+        }
+        await collect(importedRules, rule.styleSheet.href || baseUrl)
       } else if (rule instanceof CSSGroupingRule) {
         await collect(rule.cssRules, baseUrl)
       }
