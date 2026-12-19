@@ -13,6 +13,7 @@ import { CodeBlockSettingsDialog } from 'src/settings/dialogs'
 import { CodeBlock } from 'src/new/codeBlockHandler'
 import { registerInternalLinks } from 'src/internal-links/handle-internal-links'
 import { strings } from 'src/translation'
+import { updateCodeBlockFrontmatter } from 'src/settings/update-codeblock-frontmatter'
 
 
 export type CodeBlockRenderer = ReturnType<typeof CodeBlockRenderer>
@@ -146,13 +147,8 @@ class SettingsManager {
 
     const text = editor.getRange(lineStart, lineEnd)
 
-    const gm = GrayMatter(text)
-    gm.data.markmap ??= {}
-    update(gm.data.markmap)
-    isObjectEmpty(gm.data.markmap) && delete gm.data.markmap
-
     editor.replaceRange(
-      GrayMatter.stringify(gm.content, gm.data),
+      updateCodeBlockFrontmatter(text, update),
       lineStart, lineEnd
     )
   }
