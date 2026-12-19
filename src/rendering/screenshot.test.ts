@@ -72,6 +72,33 @@ test('embeds imported fonts using the imported stylesheet URL', async () => {
   expect(fonts.textContent).toContain('data:font/woff2;base64,')
 })
 
+test.each(['SecurityError', 'UnexpectedError'])('handles imported stylesheet access errors selectively: %s', async name => {
+  vi.stubGlobal('CSSImportRule', class {})
+  const error = new DOMException('Cannot access rules', name)
+  const imported = new CSSStyleSheet()
+  Object.defineProperty(imported, 'cssRules', { get: () => { throw error } })
+  Object.defineProperty(imported, 'href', { value: 'https://fixture.invalid/imported.css' })
+  const rule = Object.create(CSSImportRule.prototype)
+  Object.defineProperty(rule, 'styleSheet', { value: imported })
+  const sheet = document.createElement('style')
+  sheet.textContent = '@font-face { font-family: Example; src: url("data:font/woff2;base64,AAAA"); }'
+  document.head.append(sheet)
+  const readable = sheet.sheet!
+  Object.defineProperty(readable, 'cssRules', { value: [rule, ...readable.cssRules] })
+  vi.spyOn(window, 'getComputedStyle').mockReturnValue({ fontFamily: 'Example' } as CSSStyleDeclaration)
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+
+  if (name === 'SecurityError') {
+    const fonts = await createFontStyle(svg)
+    expect(fonts.textContent).toContain('data:font/woff2;base64,AAAA')
+    expect(warning).toHaveBeenCalledWith('Screenshot skipped stylesheet: https://fixture.invalid/imported.css', error)
+  } else {
+    await expect(createFontStyle(svg)).rejects.toBe(error)
+    expect(warning).not.toHaveBeenCalled()
+  }
+})
+
 test.each([false, true])('a failed font source does not prevent font collection (network error: %s)', async networkError => {
   const sheet = document.createElement('style')
   sheet.textContent = '@font-face { font-family: Example; src: url("data:font/woff2;base64,AAAA"), url("https://fixture.invalid/missing.woff"); }'
