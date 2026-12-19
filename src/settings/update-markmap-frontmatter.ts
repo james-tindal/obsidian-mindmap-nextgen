@@ -8,7 +8,12 @@ export function updateMarkmapFrontmatter(markdown: string, key: string | symbol,
 
   let markmap = doc.get('markmap', true)
   if (isAlias(markmap)) markmap = doc.createNode(markmap.toJS(doc))
-  if (markmap === undefined || (isScalar(markmap) && markmap.value === null)) markmap = doc.createNode({})
+  if (markmap === undefined) markmap = doc.createNode({})
+  if (isScalar(markmap) && markmap.value === null) {
+    const mapping = doc.createNode({})
+    mapping.anchor = markmap.anchor
+    markmap = mapping
+  }
   if (!isMap(markmap)) throw new Error('markmap settings must be a YAML mapping')
   if (value === undefined) markmap.delete(key)
   else markmap.set(key, value)
