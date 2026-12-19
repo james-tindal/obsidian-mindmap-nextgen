@@ -1,5 +1,5 @@
 import { getFrontMatterInfo } from 'obsidian'
-import { isAlias, isMap, isScalar, parseDocument } from 'yaml'
+import { isAlias, isMap, isNode, isScalar, parseDocument, visit } from 'yaml'
 
 export function updateMarkmapFrontmatter(markdown: string, key: string | symbol, value: unknown) {
   const { frontmatter, contentStart } = getFrontMatterInfo(markdown)
@@ -15,8 +15,17 @@ export function updateMarkmapFrontmatter(markdown: string, key: string | symbol,
     markmap = mapping
   }
   if (!isMap(markmap)) throw new Error('markmap settings must be a YAML mapping')
-  if (value === undefined) markmap.delete(key)
-  else markmap.set(key, value)
+  if (value === undefined) {
+    const removed = markmap.get(key, true)
+    const anchors = new Set<string>()
+    if (isNode(removed)) visit(removed, { Value: (_, node) => { if (node.anchor) anchors.add(node.anchor) } })
+    visit(doc, {
+      Alias: (_, alias) => {
+        if (anchors.has(alias.source)) return doc.createNode(alias.toJS(doc))
+      }
+    })
+    markmap.delete(key)
+  } else markmap.set(key, value)
   if (markmap.items.length || markmap.anchor) doc.set('markmap', markmap)
   else doc.delete('markmap')
 
