@@ -16,7 +16,7 @@ const config: ConfigurationFactory = (env, argv) => ({
     extensions: ['.ts', '.js'],
     plugins: [new TsconfigPathsPlugin]
   },
-  target: 'node',
+  target: 'web',
   module: {
     rules: [
       {
