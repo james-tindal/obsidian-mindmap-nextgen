@@ -65,9 +65,7 @@ function inlineToHtml(inline: Inline): string {
       return `<code>${escapeHtml(inline.value)}</code>`
     case 'mark' as Inline['type']:
       return `<mark>${inlinesToHtml((inline as unknown as { children: Inline[] }).children)}</mark>`
-    case 'sub' as Inline['type']:
-    case 'sup' as Inline['type']:
-    case 'ins' as Inline['type']: {
+    case 'sub' as Inline['type']: {
       const { type, children } = inline as unknown as FormattingInline
       return `<${type}>${inlinesToHtml(children)}</${type}>`
     }
