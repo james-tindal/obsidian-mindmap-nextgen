@@ -24,6 +24,8 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     hasRendered: false
   }
 
+  let renderSequence = 0
+
   registerInternalLinks(component, svg, () => state.file)
 
   return { collapseAll, firstRender, render,
@@ -45,8 +47,9 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     if (state.hasRendered) return
     state.hasRendered = true
     const root = await render(file)
+    if (!root) return
     while (state.root === root && markmap.result?.pending) await markmap.result.pending
-    if (root && state.root === root) markmap.fit()
+    if (state.root === root) markmap.fit()
   }
 
   async function render(file: TFile, content?: string) {
@@ -54,8 +57,10 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
 
     if (!state.hasRendered) return
 
+    const sequence = ++renderSequence
     const markdown = content ?? await app.vault.cachedRead(file)
-    
+    if (sequence !== renderSequence) return
+
     const rootNode = transformMarkdown(markdown)
     const { settings: fileSettings } = splitMarkdown('file', markdown)
     const settings: FileSettings = { ...globalSettings, ...fileSettings }

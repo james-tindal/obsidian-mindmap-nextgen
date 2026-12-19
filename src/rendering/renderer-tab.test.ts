@@ -44,3 +44,21 @@ test('an obsolete initial measurement does not fit the replacement note', async 
     vi.unstubAllGlobals()
   }
 })
+
+test('a late disk read does not replace newer content for the same note', async () => {
+  const diskRead = Promise.withResolvers<string>()
+  vi.stubGlobal('app', { vault: { cachedRead: () => diskRead.promise } })
+  try {
+    const container = { children: [undefined, {}] } as unknown as Parameters<typeof TabRenderer>[0]
+    const renderer = TabRenderer(container, {} as Component)
+    const file = { basename: 'Note' } as TFile
+    const initial = renderer.firstRender(file)
+    await renderer.render(file, '# Newer')
+    diskRead.resolve('# Older')
+    await initial
+
+    expect(markmap.setTree).toHaveBeenLastCalledWith({ markdown: '# Newer' }, {})
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
