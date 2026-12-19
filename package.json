@@ -57,7 +57,6 @@
     "esbuild-register": "^3.6.0",
     "eslint": "^10.10.0",
     "fork-ts-checker-webpack-plugin": "^9.1.0",
-    "gray-matter": "^4.0.3",
     "obsidian": "1.13.1",
     "obsidian-integration-testing": "^17.5.1",
     "ramda": "^0.32.0",
