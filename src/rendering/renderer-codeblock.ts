@@ -131,13 +131,11 @@ class SettingsManager {
 
   saveHeight() {
     if (this.newHeight === undefined) return
-    this.updateFrontmatter(settings => {
-      settings.height = this.height
-    })
+    this.updateFrontmatter(this.height)
     this.newHeight = undefined
   }
 
-  private updateFrontmatter(update: (settings: CodeBlockSettings) => void) {
+  private updateFrontmatter(height: number) {
     const editor = this.codeBlock.editor
     const sectionInfo = this.codeBlock.getSectionInfo()
     assert(notNullish, sectionInfo)
@@ -148,7 +146,7 @@ class SettingsManager {
     const text = editor.getRange(lineStart, lineEnd)
 
     editor.replaceRange(
-      updateMarkmapFrontmatter(text, update),
+      updateMarkmapFrontmatter(text, 'height', height),
       lineStart, lineEnd
     )
   }
@@ -181,17 +179,17 @@ function SettingsDialog(codeBlock: CodeBlock, codeBlockSettings: CodeBlockSettin
   const codeBlockProxy = new Proxy(codeBlockSettings, {
     set<Key extends keyof CodeBlockSettings>(_: unknown, key: Key, value: CodeBlockSettings[Key]) {
       codeBlockSettings[key] = value
-      updateCodeBlockFrontmatter()
+      updateCodeBlockFrontmatter(key, value)
       return true
     },
     deleteProperty(_, key: keyof CodeBlockSettings) {
       delete codeBlockSettings[key]
-      updateCodeBlockFrontmatter()
+      updateCodeBlockFrontmatter(key, undefined)
       return true
     }
   })
 
-  function updateCodeBlockFrontmatter() {
+  function updateCodeBlockFrontmatter(key: keyof CodeBlockSettings, value: unknown) {
     const sectionInfo = codeBlock.getSectionInfo()
     assert(notNullish, sectionInfo)
     const lineStart = EditorLine(sectionInfo.lineStart + 1)
@@ -200,10 +198,7 @@ function SettingsDialog(codeBlock: CodeBlock, codeBlockSettings: CodeBlockSettin
     const text = editor.getRange(lineStart, lineEnd)
 
     editor.replaceRange(
-      updateMarkmapFrontmatter(text, settings => {
-        for (const key of Object.keys(settings)) delete settings[key as keyof CodeBlockSettings]
-        Object.assign(settings, codeBlockSettings)
-      }),
+      updateMarkmapFrontmatter(text, key, value),
       lineStart, lineEnd
     )
   }

@@ -1,18 +1,18 @@
 import { getFrontMatterInfo } from 'obsidian'
-import { isMap, parseDocument } from 'yaml'
+import { isAlias, isMap, isScalar, parseDocument } from 'yaml'
 
-import type { CodeBlockSettings } from './filesystem'
-
-export function updateMarkmapFrontmatter<Settings extends object = CodeBlockSettings>(markdown: string, update: (settings: Settings) => void) {
+export function updateMarkmapFrontmatter(markdown: string, key: string | symbol, value: unknown) {
   const { frontmatter, contentStart } = getFrontMatterInfo(markdown)
   const doc = parseDocument(frontmatter)
   if (doc.errors.length) throw doc.errors[0]
 
-  const markmap = doc.get('markmap', true)
-  if (markmap !== undefined && !isMap(markmap)) throw new Error('markmap settings must be a YAML mapping')
-  const settings = (markmap?.toJSON() ?? {}) as Settings
-  update(settings)
-  if (Object.keys(settings).length) doc.set('markmap', settings)
+  let markmap = doc.get('markmap', true)
+  if (isAlias(markmap)) markmap = doc.createNode(markmap.toJS(doc))
+  if (markmap === undefined || (isScalar(markmap) && markmap.value === null)) markmap = doc.createNode({})
+  if (!isMap(markmap)) throw new Error('markmap settings must be a YAML mapping')
+  if (value === undefined) markmap.delete(key)
+  else markmap.set(key, value)
+  if (markmap.items.length || markmap.anchor) doc.set('markmap', markmap)
   else doc.delete('markmap')
 
   const body = markdown.slice(contentStart)

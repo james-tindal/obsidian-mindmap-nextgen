@@ -7,19 +7,19 @@ export function createSettingsProxy<Type extends 'file' | 'codeBlock'>(type: Typ
   const markdown = editor.getValue()
   const { settings } = splitMarkdown(type, markdown)
 
-  function persist(update: (current: typeof settings) => void) {
+  function persist(key: string | symbol, value: unknown) {
     const markdown = editor.getValue()
-    const output = updateMarkmapFrontmatter(markdown, update)
+    const output = updateMarkmapFrontmatter(markdown, key, value)
     editor.replaceRange(output, { line: 0, ch: 0 }, editor.offsetToPos(markdown.length))
   }
 
   return new Proxy(settings, {
     set(target, key, value) {
-      persist(current => { Reflect.set(current, key, value) })
+      persist(key, value)
       return Reflect.set(target, key, value)
     },
     deleteProperty(target, key) {
-      persist(current => { Reflect.deleteProperty(current, key) })
+      persist(key, undefined)
       return Reflect.deleteProperty(target, key)
     },
   })
