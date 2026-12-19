@@ -125,8 +125,8 @@ describe('inline formatting', () => {
     expect(html('# ^before [[target|alias^]]')).toBe('^before <a href="target">alias^</a>')
   })
 
-  test('insert, subscript and superscript become HTML', () => {
-    expect(html('# C ++ins++ H~2~O x^2^'))
+  test('HTML insertion and superscript are preserved alongside subscript', () => {
+    expect(html('# C <ins>ins</ins> H~2~O x<sup>2</sup>'))
       .toBe('C <ins>ins</ins> H<sub>2</sub>O x<sup>2</sup>')
   })
 
@@ -209,28 +209,19 @@ describe('raw html outside labels', () => {
 describe('nested inline formatting', () => {
   const html = (markdown: string) => inlinesToHtml(pipeline(markdown).content)
 
-  test('insert and superscript can contain other formatting', () => {
-    expect(html('# ++**b**++')).toBe('<ins><strong>b</strong></ins>')
-    expect(html('# x^**b**^')).toBe('x<sup><strong>b</strong></sup>')
-    expect(html('# ++a *b* c++')).toBe('<ins>a <em>b</em> c</ins>')
+  test('carets and pluses stay literal around text and formatting', () => {
+    expect(html('# ^a b^ ^**a b**^ ++**b**++')).toBe('^a b^ ^<strong>a b</strong>^ ++<strong>b</strong>++')
+    expect(html(String.raw`# \^2\^ ^3^ ++text++`)).toBe('^2^ ^3^ ++text++')
   })
 
   test.each([
-    ['++', 'ins'], ['~', 'sub'], ['^', 'sup'], ['==', 'mark'],
+    ['~', 'sub'], ['==', 'mark'],
   ])('parameter comments inside %s formatting apply without losing formatting', (delimiter, tag) => {
     const root = pipeline(`# ${delimiter}hello<!--nodeColor:red-->${delimiter}`)
     expect(root.data.nodeColor).toBe('red')
     expect(inlinesToHtml(root.content)).toBe(`<${tag}>hello</${tag}>`)
   })
 
-  test('unmatched insert delimiters retain their characters inside formatting', () => {
-    expect(html('# ++a ++ b++')).toBe('<ins>a ++ b</ins>')
-  })
-
-  test('delimiters next to whitespace stay literal', () => {
-    expect(html('# a ++ b ++ c')).toBe('a ++ b ++ c')
-    expect(html('# 2^10 and 3^4')).toBe('2^10 and 3^4')
-  })
 })
 
 // Behaviour from before the markmap 1.0 upgrade that must be preserved
