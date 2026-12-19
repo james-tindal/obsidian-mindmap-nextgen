@@ -1,5 +1,5 @@
-import { Editor, getFrontMatterInfo } from 'obsidian'
-import * as yaml from 'yaml'
+import { Editor } from 'obsidian'
+import { updateMarkmapFrontmatter } from './update-markmap-frontmatter'
 
 import { splitMarkdown } from 'src/rendering/renderer-common'
 
@@ -7,35 +7,20 @@ export function createSettingsProxy<Type extends 'file' | 'codeBlock'>(type: Typ
   const markdown = editor.getValue()
   const { settings } = splitMarkdown(type, markdown)
 
-  const persist = (() => {
+  function persist(update: (current: typeof settings) => void) {
     const markdown = editor.getValue()
-    const { exists, frontmatter, ...info } = getFrontMatterInfo(markdown)
-    const doc = yaml.parseDocument(frontmatter)
-    const from = editor.offsetToPos(info.from)
-    const to = editor.offsetToPos(info.to)
-    const _persist = () => {
-      const output = exists ? doc.toString() : `---\n${doc.toString()}\n---\n`
-      editor.replaceRange(output, from, to)
-    }
-    const set: yaml.Document['setIn'] = (path, value) => {
-      doc.setIn(path, value)
-      _persist()
-    }
-    const delete_: yaml.Document['deleteIn'] = path => {
-      const ret = doc.deleteIn(path)
-      _persist()
-      return ret
-    }
-    return { set, delete: delete_ }
-  })()
+    const output = updateMarkmapFrontmatter(markdown, update)
+    editor.replaceRange(output, { line: 0, ch: 0 }, editor.offsetToPos(markdown.length))
+  }
 
-  return new Proxy(settings, { 
-    set(_, key, value) {
-      persist.set(['markmap', key], value)
-      return true
+  return new Proxy(settings, {
+    set(target, key, value) {
+      persist(current => { Reflect.set(current, key, value) })
+      return Reflect.set(target, key, value)
     },
-    deleteProperty(_, key) {
-      return persist.delete(['markmap', key])
+    deleteProperty(target, key) {
+      persist(current => { Reflect.deleteProperty(current, key) })
+      return Reflect.deleteProperty(target, key)
     },
   })
 }

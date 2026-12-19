@@ -26,13 +26,12 @@ export function transformMarkdown(markdown: string) {
 }
 
 export function splitMarkdown<Type extends 'file' | 'codeBlock'>(type: Type, markdown: string) {
-  const { frontmatter, contentStart } = getFrontMatterInfo(markdown)
-  const body = markdown.slice(0, contentStart)
+  const { frontmatter } = getFrontMatterInfo(markdown)
   const parsed = yaml.parse(frontmatter) ?? {}
   type Settings =
     Type extends 'file' ? FileSettings : CodeBlockSettings
   const settings = ('markmap' in parsed ? parsed.markmap : {}) as Settings
-  return { body, settings }
+  return { settings }
 }
 
 

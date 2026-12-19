@@ -1,11 +1,10 @@
 import { Component, Editor, EditorPosition, setIcon, setTooltip, TFile } from 'obsidian'
 import type { Markmap } from '@markmap/view'
 import autoBind from 'auto-bind'
-import GrayMatter from 'gray-matter'
 
 import { CodeBlockSettings, FileSettings, globalSettings, GlobalSettings } from 'src/settings/filesystem'
 import { cssClasses } from 'src/constants'
-import { assert, isObjectEmpty, notNullish } from 'src/utilities/utilities'
+import { assert, notNullish } from 'src/utilities/utilities'
 import { createMarkmap, transformMarkdown, splitMarkdown } from 'src/rendering/renderer-common'
 import { renderCodeblocks$ } from 'src/rendering/style-features'
 import Callbag, { dragAndDrop, fromEvent } from 'src/utilities/callbag'
@@ -13,7 +12,8 @@ import { CodeBlockSettingsDialog } from 'src/settings/dialogs'
 import { CodeBlock } from 'src/new/codeBlockHandler'
 import { registerInternalLinks } from 'src/internal-links/handle-internal-links'
 import { strings } from 'src/translation'
-import { updateCodeBlockFrontmatter } from 'src/settings/update-codeblock-frontmatter'
+import { updateMarkmapFrontmatter } from 'src/settings/update-markmap-frontmatter'
+import { createSettingsProxy } from 'src/settings/proxy'
 
 
 export type CodeBlockRenderer = ReturnType<typeof CodeBlockRenderer>
@@ -29,14 +29,14 @@ export function CodeBlockRenderer(codeBlock: CodeBlock) {
   const fileSettings: FileSettings = editor
     ? splitMarkdown('file', editor.getValue()).settings
     : getFileSettingsFromCache(file)
-  const { settings: codeBlockSettings, body } = splitMarkdown('codeBlock', codeBlock.markdown)
+  const { settings: codeBlockSettings } = splitMarkdown('codeBlock', codeBlock.markdown)
   const rootNode = transformMarkdown(codeBlock.markdown)
   const settings = new SettingsManager(codeBlock, fileSettings, codeBlockSettings)
 
   SizeManager(containerEl, svg, settings, { editable: editor !== undefined })
 
   if (markdownView?.getMode() === 'source' && editor)
-    SettingsDialog(codeBlock, body, codeBlockSettings, fileSettings, editor)
+    SettingsDialog(codeBlock, codeBlockSettings, editor)
 
   render()
   // Blocks without an editor (embeds, canvas cards) can render before their
@@ -148,7 +148,7 @@ class SettingsManager {
     const text = editor.getRange(lineStart, lineEnd)
 
     editor.replaceRange(
-      updateCodeBlockFrontmatter(text, update),
+      updateMarkmapFrontmatter(text, update),
       lineStart, lineEnd
     )
   }
@@ -175,26 +175,8 @@ function SizeManager(containerEl: CodeBlock['containerEl'], svg: SVGSVGElement, 
   Callbag.subscribe(fromEvent(document, 'mouseup'), settings.saveHeight)
 }
 
-function SettingsDialog(codeBlock: CodeBlock, body: string, codeBlockSettings: CodeBlockSettings, fileSettings: FileSettings, editor: Editor) {
-  const fileSettingsProxy = new Proxy({} as FileSettings, {
-    get: (_, key: keyof FileSettings) => fileSettings[key],
-    has: (_, key) => key in fileSettings,
-    set<Key extends keyof FileSettings>(_: unknown, key: Key, value: FileSettings[Key]) {
-      fileSettings[key] = value
-      updateFileFrontmatter()
-      return true
-    },
-    deleteProperty(_, key: keyof FileSettings) {
-      delete fileSettings[key]
-      updateFileFrontmatter()
-      return true
-    }
-  })
-
-  function updateFileFrontmatter() {
-    const frontmatter = isObjectEmpty(fileSettings) ? {} : { markmap: fileSettings }
-    editor.setValue(GrayMatter.stringify(body, frontmatter))
-  }
+function SettingsDialog(codeBlock: CodeBlock, codeBlockSettings: CodeBlockSettings, editor: Editor) {
+  const fileSettingsProxy = createSettingsProxy('file', editor)
 
   const codeBlockProxy = new Proxy(codeBlockSettings, {
     set<Key extends keyof CodeBlockSettings>(_: unknown, key: Key, value: CodeBlockSettings[Key]) {
@@ -217,11 +199,11 @@ function SettingsDialog(codeBlock: CodeBlock, body: string, codeBlockSettings: C
 
     const text = editor.getRange(lineStart, lineEnd)
 
-    const bodyText = GrayMatter(text).content
-    const frontmatter = isObjectEmpty(codeBlockSettings) ? {} : { markmap: codeBlockSettings }
-
     editor.replaceRange(
-      GrayMatter.stringify(bodyText, frontmatter),
+      updateMarkmapFrontmatter(text, settings => {
+        for (const key of Object.keys(settings)) delete settings[key as keyof CodeBlockSettings]
+        Object.assign(settings, codeBlockSettings)
+      }),
       lineStart, lineEnd
     )
   }
