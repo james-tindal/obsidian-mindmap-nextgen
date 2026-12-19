@@ -41,7 +41,6 @@ const config: ConfigurationFactory = (env, argv) => ({
     new ForkTsCheckerPlugin
   ],
   externals: {
-    electron: 'commonjs electron',
     obsidian: 'commonjs obsidian',
   },
   devtool: argv.mode === 'production' && 'eval-source-map',
