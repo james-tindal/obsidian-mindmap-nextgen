@@ -1,5 +1,6 @@
 import type { Inline, MarkmapNode } from '@markmap/core'
 import type { Nodes, Root } from 'mdast'
+import type { TableInline } from 'src/markdown-extensions/remark-block-nodes'
 import { parseNodeParams } from './parser'
 
 
@@ -32,7 +33,12 @@ export function applyNodeParams(node: MarkmapNode, inheritedNodeColor?: string) 
         comments.push(inline)
         return false
       }
-      if ('children' in inline) inline.children = removeParams(inline.children)
+      if (inline.type === ('tableInline' as Inline['type'])) {
+        const { table } = inline as unknown as TableInline
+        for (const row of table.children)
+          for (const cell of row.children)
+            cell.children = removeParams(cell.children)
+      } else if ('children' in inline) inline.children = removeParams(inline.children)
       return true
     })
   }

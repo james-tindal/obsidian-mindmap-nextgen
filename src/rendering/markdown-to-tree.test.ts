@@ -235,6 +235,11 @@ describe('nested inline formatting', () => {
 
 // Behaviour from before the markmap 1.0 upgrade that must be preserved
 describe('blocks', () => {
+  test('parameter comments in formatted table cells are removed before serialization', () => {
+    const root = pipeline('# T\n| a |\n|---|\n| **x<!--nodeColor:red-->** |')
+    expect(inlinesToHtml(root.children[0].content)).toContain('<td><strong>x</strong></td>')
+  })
+
   test('table column alignment is kept', () => {
     const html = inlinesToHtml(pipeline('# T\n| a | b | c |\n|:--|--:|:-:|\n| 1 | 2 | 3 |').children[0].content)
     expect(html).toContain('<th class="mmng-align-left">a</th>')
