@@ -1,4 +1,5 @@
 import { getLanguage } from 'obsidian'
+import ar from './ar'
 import en from './en'
 import zhSimplified from './zh-simplified'
 import zhTraditional from './zh-traditional'
@@ -11,6 +12,7 @@ import zhTraditional from './zh-traditional'
 type TranslationStrings = typeof en
 const locales: Record<string, TranslationStrings> = {
   en,
+  ar,
   zh: zhSimplified,
   'zh-CN': zhSimplified,
   'zh-TW': zhTraditional,
