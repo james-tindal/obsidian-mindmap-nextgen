@@ -143,7 +143,7 @@ You can style individual nodes and control their folding using inline HTML comme
 
 Some settings can be set in each document's frontmatter. Frontmatter settings take precedence over global settings, when set.
 
-The plugin will use any of [markmap's settings](https://markmap.js.org/docs/json-options) except for `extraJs` and `extraCss`).
+The plugin will use any of [markmap's settings](https://markmap.js.org/docs/guide/options) except for `extraJs` and `extraCss`).
 
 **Example:**
 ```markdown
