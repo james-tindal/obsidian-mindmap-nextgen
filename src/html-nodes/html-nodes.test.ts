@@ -169,6 +169,18 @@ describe('inlinesToHtml: images and marks', () => {
       .toBe('<img src="photo.png" alt="">')
   })
 
+  it.each([
+    ['![30x40](a.png)', '<img src="a.png" alt="" width="30" height="40">'],
+    ['![30](a.png)', '<img src="a.png" alt="" width="30">'],
+    ['![A photo|30x40](a.png)', '<img src="a.png" alt="A photo" width="30" height="40">'],
+    ['![A photo|30](a.png)', '<img src="a.png" alt="A photo" width="30">'],
+    ['![A|B](a.png)', '<img src="a.png" alt="A|B">'],
+    ['![Top 10](a.png)', '<img src="a.png" alt="Top 10">'],
+    ['<img src="a.png" width="120" alt="30x40">', '<img src="a.png" alt="30x40" width="120">'],
+  ])('sizes external images like Obsidian: %s', (markdown, expected) => {
+    expect(labelHtml(`# a\n## ${markdown}`)).toBe(expected)
+  })
+
   it('drops javascript: image sources', () => {
     expect(labelHtml('# a\n## ![alt](javascript:alert(1))')).toBe('')
   })
