@@ -48,6 +48,23 @@ function tableToHtml({ children: [header, ...rows], align }: TableInline['table'
   return `<table><thead>${cells('th', header)}</thead><tbody>${rows.map(row => cells('td', row)).join('')}</tbody></table>`
 }
 
+/** Obsidian sizes an external image from its alt text: "alt|100x145", "alt|100", "100x145" or "100" */
+const altWithSize = /^(?:([^]*)\|)?\s*(\d+)(?:x(\d+))?\s*$/
+
+function imageToHtml({ url, alt, data }: Extract<Inline, { type: 'image' }>) {
+  if (isUnsafeUrl(url)) return ''
+  let text = alt ?? ''
+  let width = data && 'width' in data ? data.width : undefined
+  let height = data && 'height' in data ? data.height : undefined
+  const sized = width === undefined && height === undefined && altWithSize.exec(text)
+  if (sized) {
+    text = sized[1] ?? ''
+    width = Number(sized[2])
+    height = sized[3] && Number(sized[3])
+  }
+  return `<img src="${escapeHtml(url)}" alt="${escapeHtml(text)}"${imageDimension('width', width)}${imageDimension('height', height)}>`
+}
+
 const imageDimension = (name: 'width' | 'height', value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? ` ${name}="${value}"` : ''
 
@@ -87,9 +104,7 @@ function inlineToHtml(inline: Inline): string {
       return `<span class="${mathPendingClass}">${escapeHtml(value)}</span>`
     }
     case 'image':
-      return isUnsafeUrl(inline.url)
-        ? ''
-        : `<img src="${escapeHtml(inline.url)}" alt="${escapeHtml(inline.alt ?? '')}"${imageDimension('width', inline.data && 'width' in inline.data ? inline.data.width : undefined)}${imageDimension('height', inline.data && 'height' in inline.data ? inline.data.height : undefined)}>`
+      return imageToHtml(inline)
     case 'embed' as Inline['type']:
       return `<mmng-embed linkText="${escapeHtml((inline as unknown as EmbedInline).linkText)}"></mmng-embed>`
     case 'footnoteReference':
