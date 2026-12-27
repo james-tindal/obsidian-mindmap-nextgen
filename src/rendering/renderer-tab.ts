@@ -47,7 +47,10 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     if (state.hasRendered) return
     state.hasRendered = true
     const root = await render(file)
-    if (!root) return
+    if (root) await fitWhenMeasured(root)
+  }
+
+  async function fitWhenMeasured(root: MarkmapNode) {
     while (state.root === root && markmap.result?.pending) await markmap.result.pending
     if (state.root === root) markmap.fit()
   }
@@ -73,9 +76,9 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     state.markmapOptions = markmapOptions
 
     markmap.setTree(rootNode, markmapOptions)
-    // The padding only takes effect when the map is fitted
-    if (previousOptions && previousOptions.fitPadding !== markmapOptions.fitPadding) markmap.fit()
     state.root = rootNode
+    // The padding only takes effect when the map is fitted
+    if (previousOptions && previousOptions.fitPadding !== markmapOptions.fitPadding) void fitWhenMeasured(rootNode)
     return rootNode
   }
 

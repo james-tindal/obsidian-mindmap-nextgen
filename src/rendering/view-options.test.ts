@@ -42,7 +42,7 @@ describe('getViewOptions', () => {
     expect(options({ fitPadding: 20 }).fitPadding).toBe(20)
   })
 
-  test.each([0, undefined, null, NaN, -5])('fitPadding %s fits the map to the edges of its container', fitPadding => {
+  test.each([0, undefined, null, NaN, -5, 'bad'])('fitPadding %s fits the map to the edges of its container', fitPadding => {
     expect(options({ fitPadding }).fitPadding).toBe(0)
   })
 

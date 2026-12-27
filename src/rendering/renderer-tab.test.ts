@@ -81,6 +81,17 @@ test('the map is fitted again only when the padding changes', async () => {
     viewOptions.current = { fitPadding: 20 }
     await renderer.render(file)
     expect(markmap.fit).toHaveBeenCalledOnce()
+
+    // Content such as an image is still being measured
+    markmap.fit.mockClear()
+    const measured = Promise.withResolvers<void>()
+    markmap.setTree.mockImplementationOnce(() => { markmap.result = { pending: measured.promise } })
+    viewOptions.current = { fitPadding: 30 }
+    await renderer.render(file)
+    expect(markmap.fit).not.toHaveBeenCalled()
+    markmap.result = {}
+    measured.resolve()
+    await vi.waitFor(() => expect(markmap.fit).toHaveBeenCalledOnce())
   } finally {
     viewOptions.current = {}
     vi.unstubAllGlobals()

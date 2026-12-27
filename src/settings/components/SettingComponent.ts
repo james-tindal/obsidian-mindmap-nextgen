@@ -45,7 +45,11 @@ export const SettingComponent = (options: SettingOptions) => {
         oldControl.onChange((str: string) => listener(Number.parseInt(str)))
         return newControl
       }
-      newControl.setValue = (value: number) => { oldControl.setValue(value.toString()); return newControl }
+      newControl.setValue = (value: number | null) => {
+        // An emptied field is NaN, which is saved as null
+        oldControl.setValue(value === null || Number.isNaN(value) ? '' : value.toString())
+        return newControl
+      }
       control = newControl
     }
 
