@@ -69,9 +69,12 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
     if (settings.titleAsRootNode)
       addTitleToRootNode(rootNode, file.basename)
 
+    const previousOptions = state.markmapOptions
     state.markmapOptions = markmapOptions
 
     markmap.setTree(rootNode, markmapOptions)
+    // The padding only takes effect when the map is fitted
+    if (previousOptions && previousOptions.fitPadding !== markmapOptions.fitPadding) markmap.fit()
     state.root = rootNode
     return rootNode
   }

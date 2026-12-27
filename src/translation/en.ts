@@ -144,6 +144,11 @@ export default {
         description: 'Leading space before the content of mindmap nodes',
         placeholder: 'Example: 8',
       },
+      fitPadding: {
+        name: 'Edge padding',
+        description: 'Space in pixels between the mindmap and the edges of its container',
+        placeholder: 'Example: 20',
+      },
       initialExpandLevel: {
         name: 'Initial expand level',
         description: 'Sets the initial depth of the mindmap. 0 means all nodes are collapsed, '

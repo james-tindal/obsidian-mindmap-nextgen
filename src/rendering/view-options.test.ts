@@ -38,8 +38,12 @@ describe('getViewOptions', () => {
     expect(options({ initialExpandLevel: -1 }).foldLevel).toBeUndefined()
   })
 
-  test('fits the map to the edges of its container', () => {
-    expect(options().fitPadding).toBe(0)
+  test('fitPadding keeps space around the map', () => {
+    expect(options({ fitPadding: 20 }).fitPadding).toBe(20)
+  })
+
+  test.each([0, undefined, null, NaN, -5])('fitPadding %s fits the map to the edges of its container', fitPadding => {
+    expect(options({ fitPadding }).fitPadding).toBe(0)
   })
 
   test('animationDuration becomes duration', () => {

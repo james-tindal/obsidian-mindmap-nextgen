@@ -137,6 +137,11 @@ export default {
         description: '思維導圖節點內容前的間距',
         placeholder: '示例: 8',
       },
+      fitPadding: {
+        name: '邊緣留白',
+        description: '思維導圖與容器邊緣之間的間距（像素）',
+        placeholder: '示例: 20',
+      },
       initialExpandLevel: {
         name: '初始展開層級',
         description: '設置思維導圖的初始展開層級。0表示所有節點摺疊, '

@@ -8,7 +8,7 @@ overrides:
   callbag: ^1.5.1
 
 patchedDependencies:
-  '@markmap/view@1.0.0': bee0808af2cdb7ba0b1d878aaf3895616e21c263770f7006d8263d44350a287f
+  '@markmap/view@1.0.0': c205c5dbf6ba86235e97ee44f32977899a83e26700b14c60a00a910ba193dfd3
   '@obsidian-typings/obsidian-public-1.13.7@1.9.0': 5db45357142f41ae9a1e4b59178cb2e69134369b3714cf91f9dfaa81c747cb76
   '@types/d3-zoom@3.0.8': 5eaf626badb1eecbce1fc43499e29ff25547a863750c1e316f18030ed9239196
   obsidian: c9ef5e49a59e7b62eb075a80ac2971639b47fe3f7ef8ef170f28b41b37817fa2
@@ -34,10 +34,10 @@ importers:
         version: 1.0.0
       '@markmap/toolbar':
         specifier: 1.0.0
-        version: 1.0.0(@markmap/view@1.0.0(patch_hash=bee0808af2cdb7ba0b1d878aaf3895616e21c263770f7006d8263d44350a287f))
+        version: 1.0.0(@markmap/view@1.0.0(patch_hash=c205c5dbf6ba86235e97ee44f32977899a83e26700b14c60a00a910ba193dfd3))
       '@markmap/view':
         specifier: 1.0.0
-        version: 1.0.0(patch_hash=bee0808af2cdb7ba0b1d878aaf3895616e21c263770f7006d8263d44350a287f)
+        version: 1.0.0(patch_hash=c205c5dbf6ba86235e97ee44f32977899a83e26700b14c60a00a910ba193dfd3)
       '@obsidian-typings/obsidian-public-latest':
         specifier: ^6.36.0
         version: 6.36.0(@types/node@22.20.3)
@@ -3666,11 +3666,11 @@ snapshots:
       '@markmap/core': 1.0.0
       d3-flextree: 2.1.2
 
-  '@markmap/toolbar@1.0.0(@markmap/view@1.0.0(patch_hash=bee0808af2cdb7ba0b1d878aaf3895616e21c263770f7006d8263d44350a287f))':
+  '@markmap/toolbar@1.0.0(@markmap/view@1.0.0(patch_hash=c205c5dbf6ba86235e97ee44f32977899a83e26700b14c60a00a910ba193dfd3))':
     dependencies:
-      '@markmap/view': 1.0.0(patch_hash=bee0808af2cdb7ba0b1d878aaf3895616e21c263770f7006d8263d44350a287f)
+      '@markmap/view': 1.0.0(patch_hash=c205c5dbf6ba86235e97ee44f32977899a83e26700b14c60a00a910ba193dfd3)
 
-  '@markmap/view@1.0.0(patch_hash=bee0808af2cdb7ba0b1d878aaf3895616e21c263770f7006d8263d44350a287f)':
+  '@markmap/view@1.0.0(patch_hash=c205c5dbf6ba86235e97ee44f32977899a83e26700b14c60a00a910ba193dfd3)':
     dependencies:
       '@markmap/core': 1.0.0
       '@markmap/render': 1.0.0

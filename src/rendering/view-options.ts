@@ -8,7 +8,8 @@ import { createTheme } from './theme'
 export const getViewOptions = (settings: CodeBlockSettings, plugins: readonly ContentPlugin[]): ViewOptions => ({
   theme: createTheme(settings),
   plugins,
-  fitPadding: 0,
+  // An emptied number field gives NaN
+  fitPadding: Math.max(0, settings.fitPadding || 0),
   duration: settings.animationDuration,
   wrapWidth: settings.maxWidth,
   levelGap: settings.spacingHorizontal,

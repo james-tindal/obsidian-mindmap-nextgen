@@ -38,6 +38,7 @@ export function CodeBlockRenderer(codeBlock: CodeBlock) {
   if (markdownView?.getMode() === 'source' && editor)
     SettingsDialog(codeBlock, codeBlockSettings, fileSettings, editor)
 
+  let fitPadding: number | undefined
   render()
   // Blocks without an editor (embeds, canvas cards) can render before their
   // container has its final size, which makes fit() compute a wrong scale.
@@ -47,7 +48,11 @@ export function CodeBlockRenderer(codeBlock: CodeBlock) {
   Callbag.subscribe(renderCodeblocks$, render)
 
   function render() {
-    markmap.setTree(rootNode, getOptions(settings.merged))
+    const options = getOptions(settings.merged)
+    markmap.setTree(rootNode, options)
+    // The padding only takes effect when the map is fitted
+    if (fitPadding !== undefined && fitPadding !== options.fitPadding) markmap.fit()
+    fitPadding = options.fitPadding
 
     const { classList } = containerEl.parentElement!
     settings.merged.highlight
