@@ -92,6 +92,26 @@ test('the map is fitted again only when the padding changes', async () => {
     markmap.result = {}
     measured.resolve()
     await vi.waitFor(() => expect(markmap.fit).toHaveBeenCalledOnce())
+
+    // An edit during the measurement replaces the tree, which then gets the fit
+    markmap.fit.mockClear()
+    const obsolete = Promise.withResolvers<void>()
+    const current = Promise.withResolvers<void>()
+    markmap.setTree.mockImplementationOnce(() => { markmap.result = { pending: obsolete.promise } })
+    viewOptions.current = { fitPadding: 40 }
+    await renderer.render(file)
+    markmap.setTree.mockImplementationOnce(() => { markmap.result = { pending: current.promise } })
+    await renderer.render(file, '# Edited')
+    obsolete.resolve()
+    await new Promise(resolve => setTimeout(resolve))
+    expect(markmap.fit).not.toHaveBeenCalled()
+    markmap.result = {}
+    current.resolve()
+    await vi.waitFor(() => expect(markmap.fit).toHaveBeenCalledOnce())
+
+    markmap.fit.mockClear()
+    await renderer.render(file, '# Edited again')
+    expect(markmap.fit).not.toHaveBeenCalled()
   } finally {
     viewOptions.current = {}
     vi.unstubAllGlobals()

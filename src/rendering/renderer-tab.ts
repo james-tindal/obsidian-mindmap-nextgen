@@ -25,6 +25,8 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
   }
 
   let renderSequence = 0
+  // A changed padding only takes effect when the map is fitted
+  let paddingNeedsFit = false
 
   registerInternalLinks(component, svg, () => state.file)
 
@@ -52,7 +54,9 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
 
   async function fitWhenMeasured(root: MarkmapNode) {
     while (state.root === root && markmap.result?.pending) await markmap.result.pending
-    if (state.root === root) markmap.fit()
+    if (state.root !== root) return
+    paddingNeedsFit = false
+    markmap.fit()
   }
 
   async function render(file: TFile, content?: string) {
@@ -77,8 +81,8 @@ export function TabRenderer(containerEl: MindmapTab.View['containerEl'], compone
 
     markmap.setTree(rootNode, markmapOptions)
     state.root = rootNode
-    // The padding only takes effect when the map is fitted
-    if (previousOptions && previousOptions.fitPadding !== markmapOptions.fitPadding) void fitWhenMeasured(rootNode)
+    if (previousOptions && previousOptions.fitPadding !== markmapOptions.fitPadding) paddingNeedsFit = true
+    if (paddingNeedsFit) void fitWhenMeasured(rootNode)
     return rootNode
   }
 
