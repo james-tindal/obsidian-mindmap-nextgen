@@ -288,6 +288,13 @@ const HorizontalPadding = SettingComponent({
   control: numberText(strings.settings.settings.paddingX.placeholder),
 })
 
+const FitPadding = SettingComponent({
+  name: strings.settings.settings.fitPadding.name,
+  description: strings.settings.settings.fitPadding.description,
+  key: 'fitPadding',
+  control: numberText(strings.settings.settings.fitPadding.placeholder),
+})
+
 const InitialExpandLevel = SettingComponent({
   name: strings.settings.settings.initialExpandLevel.name,
   description: strings.settings.settings.initialExpandLevel.description,
@@ -339,6 +346,7 @@ const GlobalPage = () => fragment([
     VerticalSpacing.global(),
     HorizontalSpacing.global(),
     HorizontalPadding.global(),
+    FitPadding.global(),
     InitialExpandLevel.global(),
     AnimationDuration.global(),
     MaxWidth.global(),
@@ -366,6 +374,7 @@ const FilePage = (file: Partial<FileSettings>) => () =>
       VerticalSpacing.heritable(globalSettings, file),
       HorizontalSpacing.heritable(globalSettings, file),
       HorizontalPadding.heritable(globalSettings, file),
+      FitPadding.heritable(globalSettings, file),
       InitialExpandLevel.heritable(globalSettings, file),
       AnimationDuration.heritable(globalSettings, file),
       MaxWidth.heritable(globalSettings, file),
@@ -392,6 +401,7 @@ const CodeBlockPage = (inherit: GlobalSettings, codeBlock: Partial<CodeBlockSett
       VerticalSpacing.heritable(inherit, codeBlock),
       HorizontalSpacing.heritable(inherit, codeBlock),
       HorizontalPadding.heritable(inherit, codeBlock),
+      FitPadding.heritable(inherit, codeBlock),
       InitialExpandLevel.heritable(inherit, codeBlock),
       AnimationDuration.heritable(inherit, codeBlock),
       MaxWidth.heritable(inherit, codeBlock),

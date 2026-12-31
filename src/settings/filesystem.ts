@@ -19,6 +19,7 @@ export const defaultSettings: v2['settings'] = {
   spacingVertical: 5,
   spacingHorizontal: 80,
   paddingX: 8,
+  fitPadding: 0,
   initialExpandLevel: -1,
   colorFreezeLevel: 0,
   animationDuration: 500,
@@ -49,6 +50,7 @@ type SettingsV2 = {
   spacingVertical: number
   spacingHorizontal: number
   paddingX: number
+  fitPadding: number
   initialExpandLevel: number
   defaultColor: string
   colorFreezeLevel: number

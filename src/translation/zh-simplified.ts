@@ -137,6 +137,11 @@ export default {
         description: '思维导图节点内容前的间距',
         placeholder: '示例: 8',
       },
+      fitPadding: {
+        name: '边缘留白',
+        description: '思维导图与容器边缘之间的间距（像素）',
+        placeholder: '示例: 20',
+      },
       initialExpandLevel: {
         name: '初始展开层级',
         description: '设置思维导图的初始展开层级。0表示所有节点折叠, '
